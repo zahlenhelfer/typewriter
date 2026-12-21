@@ -42,6 +42,7 @@ const els = {};
 global.document = {
   getElementById(id) { return els[id] || (els[id] = makeEl()); },
   createElement() { return makeEl(); },
+  documentElement: makeEl(),
 };
 const handlers = {};
 global.window = { addEventListener(type, fn) { handlers[type] = fn; } };
