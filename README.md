@@ -7,6 +7,8 @@ correct letter fades out. Let a word reach the bottom and you lose a life.
 **Zero dependencies, zero build step.** The whole game is one file: `index.html`
 (HTML + CSS + JS inline). Just open it in a browser.
 
+**Play online:** https://zahlenhelfer.github.io/typewriter/
+
 ## Run it
 
 ```sh
@@ -26,6 +28,23 @@ node test/smoke.js
 ```
 
 Requires Node.js, no dependencies.
+
+## Deploy
+
+The game is published to GitHub Pages at
+https://zahlenhelfer.github.io/typewriter/.
+
+Every push to `main` triggers the workflow `.github/workflows/deploy.yml`,
+which copies `index.html` to a `_site/` folder and publishes it via the
+official GitHub Pages actions. Nothing else (README, tests, LICENSE) is
+served. No manual steps: commit, push, and the site updates within about a
+minute.
+
+## Contributing
+
+Every change lands through a pull request — never push directly to `main`.
+Create a branch, push it, and open a PR on GitHub. Run the smoke test
+(`node test/smoke.js`) before pushing.
 
 ## How to play
 
