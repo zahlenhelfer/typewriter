@@ -1,0 +1,122 @@
+# Typewriter — German Typing Game
+
+A single-page browser game for practicing German typing. Words fall from the
+top of the screen like Tetris pieces; you type them on the keyboard and each
+correct letter fades out. Let a word reach the bottom and you lose a life.
+
+**Zero dependencies, zero build step.** The whole game is one file: `index.html`
+(HTML + CSS + JS inline). Just open it in a browser.
+
+## Run it
+
+```sh
+open index.html        # macOS — opens in the default browser
+```
+
+Or double-click the file, or drag it into a browser window. No server required.
+
+## Tests
+
+A headless smoke test (`test/smoke.js`) loads the game script with a stubbed
+DOM and simulates keypresses: starting via 1/2/3, hearts per difficulty,
+game over, and restart paths. Run it after every change:
+
+```sh
+node test/smoke.js
+```
+
+Requires Node.js, no dependencies.
+
+## How to play
+
+- Press any key to start (default difficulty: **normal**).
+- Press **1**, **2** or **3** on the start or game-over screen to pick
+  **leicht**, **normal** or **schwer** — the game starts immediately.
+- Words fall slowly; type them **in order, exactly as shown** (matching is
+  case-sensitive — Shift is required for capitalized words like *Haus*, which is
+  intentional German typing practice).
+- Umlauts (ä ö ü ß) are matched exactly; the word list assumes a **German
+  keyboard layout**.
+- The word you are typing glows blue and is zoomed in (`TARGET_SCALE`); the
+  next required letter is underlined.
+- Wrong key = the word shakes, no letter is consumed.
+- Complete a word → +1 score, ping sound, next word spawns faster.
+- A word reaching the bottom → lose one life (leicht: 5 hearts, normal: 3,
+  schwer: 2). 0 lives = game over.
+- The header shows score (left), lives (center), and WPM (right).
+
+## Tuning guide
+
+Everything tweakable lives in `index.html`. Search for the names below.
+
+### Difficulty presets
+
+The `PRESETS` object (top of the `<script>` block) holds the three levels;
+`PRESET_KEYS` maps keys **1/2/3** to `leicht`/`normal`/`schwer`. Pressing a
+number key on the start or game-over screen selects the level and starts a game.
+
+| Setting         | leicht    | normal | schwer    | Meaning                               |
+|-----------------|----------:|-------:|----------:|----------------------------------------|
+| `lives`         | 5         | 3      | 2         | Hearts at the start of a game          |
+| `maxWords`      | 4         | 6      | 8         | Max words on screen at once             |
+| `baseSpeed`     | 12        | 20     | 35        | Fall speed in px/s at score 0           |
+| `speedPerPoint` | 1.0       | 1.5    | 2.5       | Extra px/s per completed word           |
+| `maxSpeed`      | 90        | 150    | 250       | Speed cap (px/s)                        |
+| `startSpawnMs`  | 4000      | 3000   | 2000      | Spawn interval at the start (ms)        |
+| `minSpawnMs`    | 1800      | 1100   | 700       | Fastest spawn interval (ms)             |
+| Word length      | ≤ 5 chars | any    | ≥ 6 chars | `minLen`/`maxLen` filter the word pool |
+
+Effective fall speed: `min(baseSpeed + score × speedPerPoint, maxSpeed)`.
+Spawn interval shrinks by 60 ms per completed word down to `minSpawnMs`.
+Edit the values or add a fourth preset (plus a `PRESET_KEYS` entry) freely.
+
+### Word list
+
+The `WORDS` array (right above the constants) holds ~130 common basic German
+words. Add, remove, or replace freely — one string per word, commas between.
+Capitalization matters for matching, so keep German nouns capitalized.
+
+### Sounds
+
+Two functions near the top of the script, synthesized with the Web Audio API
+(no audio files):
+
+- `typeSound()` — short square-wave blip on each correct letter (slight random
+  pitch variation). Change `freq`, `dur`, `type`, `vol` args in `blip(...)`.
+- `pingSound()` — two-tone sine ping when a word is completed.
+
+To use real audio files instead, replace these functions with `Audio` elements.
+
+### Lives
+
+Each preset carries its own heart count in the `lives` field (leicht: 5,
+normal: 3, schwer: 2). `startGame()` resets the counter and `renderLives()`
+draws `difficulty.lives` hearts — change the preset values to tune.
+
+### Look & feel
+
+All styling is in the `<style>` block in `<head>`: colors, fonts, word size,
+the red danger-zone gradient (`#field::after`), shake/vanish animations.
+The word you are typing is zoomed in via the `TARGET_SCALE` constant (JS,
+default 1.35) — it applies on every difficulty.
+
+## How it works (for future tweaking)
+
+- **Game loop:** `requestAnimationFrame` (`tick()`), delta-time based, so speed
+  is frame-rate independent; dt is clamped to survive tab switches.
+- **Words** are absolutely-positioned divs inside `#field`, moved with
+  `transform: translateY(...)`. Each letter is its own `<span>`; correct letters
+  get a `.hit` class that fades them out.
+- **Targeting:** the first letter typed locks onto the *lowest* matching word
+  (`.target` class). When it's completed or hits the bottom, targeting clears
+  and the next matching letter starts a new word.
+- **WPM** = (correct letters ÷ 5) ÷ elapsed minutes, the standard typing-test
+  formula, refreshed 4×/sec.
+- **State machine:** `idle → playing → over`, driven by the overlay.
+
+## Ideas for later
+
+- WPM/accuracy summary on the game-over screen
+- Pause key (e.g. Space or Esc)
+- Custom word packs (e.g. A1 vocabulary list as a selectable dropdown)
+- Streak/combo bonus scoring

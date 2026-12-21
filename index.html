@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Typewriter</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: #0e1116;
+    color: #e6e6e6;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    user-select: none;
+  }
+
+  #app {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    border-bottom: 1px solid #232a33;
+    font-size: 18px;
+  }
+
+  #lives span { transition: opacity .3s; }
+  #lives span.lost { opacity: .15; }
+
+  #field {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* danger zone glow at the bottom */
+  #field::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 56px;
+    background: linear-gradient(to top, rgba(255, 60, 60, .18), transparent);
+    pointer-events: none;
+  }
+
+  .word {
+    position: absolute;
+    top: 0;
+    white-space: nowrap;
+    font-size: 30px;
+    letter-spacing: 3px;
+    will-change: transform;
+  }
+
+  .word span {
+    display: inline-block;
+    transition: opacity .25s, transform .25s, color .15s;
+  }
+
+  .word span.hit {
+    opacity: 0;
+    transform: translateY(-8px) scale(.7);
+  }
+
+  .word span.next {
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+
+  .word.target { color: #7dd3fc; text-shadow: 0 0 14px rgba(125, 211, 252, .55); }
+
+  .word.shake { animation: shake .3s; }
+  @keyframes shake {
+    0%, 100% { margin-left: 0; }
+    25% { margin-left: -6px; }
+    75% { margin-left: 6px; }
+  }
+
+  .word.done { animation: vanish .3s forwards; }
+  @keyframes vanish {
+    to { opacity: 0; transform: scale(1.15); }
+  }
+
+  footer {
+    padding: 8px 20px;
+    border-top: 1px solid #232a33;
+    font-size: 13px;
+    color: #6b7683;
+    text-align: center;
+  }
+
+  #overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: rgba(10, 12, 16, .88);
+    text-align: center;
+    cursor: pointer;
+  }
+
+  #overlay.hidden { display: none; }
+  #overlay h1 { font-size: 42px; letter-spacing: 4px; }
+  #overlay p { color: #9aa5b1; font-size: 16px; line-height: 1.7; }
+  #overlay .score { color: #7dd3fc; font-size: 24px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>Punkte: <b id="score">0</b></div>
+    <div id="lives"></div>
+    <div>Wörter/Min: <b id="wpm">0</b></div>
+  </header>
+  <div id="field"></div>
+  <footer>Tippe jedes Wort Buchstabe für Buchstabe in der richtigen Reihenfolge &mdash; lass kein Wort den Boden erreichen</footer>
+</div>
+
+<div id="overlay">
+  <h1>TYPEWRITER</h1>
+  <p>Wörter fallen von oben herab, wie beim Tetris.<br>
+     Tippe sie auf der Tastatur &mdash; jeder richtige Buchstabe verschwindet.<br>
+     Du hast 3 Leben.</p>
+  <p>Taste <b>1</b> = leicht &middot; <b>2</b> = normal &middot; <b>3</b> = schwer</p>
+  <p class="score">Drücke eine beliebige Taste zum Starten</p>
+</div>
+
+<script>
+// Customize the word list here:
+const WORDS = [
+  "der","die","das","und","ist","war","ich","du","wir","ihr","sie","es","mich","dich",
+  "nicht","was","wer","wo","wie","wenn","dann","aber","auch","noch","schon","nur","sehr",
+  "Haus","Auto","Baum","Hund","Katze","Vogel","Blume","Sonne","Mond","Stern","Meer","Berg",
+  "Fluss","Wald","Garten","Küche","Fenster","Tür","Bett","Tisch","Stuhl","Buch","Stift",
+  "Apfel","Brot","Milch","Wasser","Kaffee","Zeit","Tag","Nacht","Morgen","Abend","Jahr","Uhr",
+  "Arbeit","Schule","Freund","Familie","Mutter","Vater","Kind","Mann","Frau","Stadt","Land",
+  "Straße","Zug","Bus","Fahrrad","Sommer","Winter","Frühling","Herbst","Kopf","Hand","Fuß",
+  "Herz","Lied","Frage","Antwort","Musik","Licht","Luft","Feuer","Stein","Wolke","Regen",
+  "Schnee","Wind","rot","blau","grün","gelb","groß","klein","schnell","langsam","warm","kalt",
+  "neu","alt","schön","wichtig","leicht","schwer","hell","dunkel","laut","leise","freundlich",
+  "gehen","machen","sehen","hören","sprechen","lesen","schreiben","spielen","lernen","arbeiten",
+  "wohnen","essen","trinken","schlafen","laufen","springen","kommen","geben","nehmen","wissen",
+  "kennen","denken","lieben","kaufen","öffnen","schließen","warten","fragen","helfen","bringen",
+  "finden","können","müssen","wollen","dürfen","sollen"
+];
+
+// Difficulty presets — keys 1/2/3 select the level and start the game.
+// lives: hearts per game · maxWords: on-screen cap · baseSpeed: px/s at score 0 ·
+// speedPerPoint: extra px/s per completed word · maxSpeed: cap ·
+// startSpawnMs/minSpawnMs: spawn intervals · minLen/maxLen: word-length filter.
+const PRESETS = {
+  leicht: { name: "leicht", lives: 5, maxWords: 4, baseSpeed: 12, speedPerPoint: 1.0, maxSpeed: 90,  startSpawnMs: 4000, minSpawnMs: 1800, minLen: 0, maxLen: 5 },
+  normal: { name: "normal", lives: 3, maxWords: 6, baseSpeed: 20, speedPerPoint: 1.5, maxSpeed: 150, startSpawnMs: 3000, minSpawnMs: 1100, minLen: 0, maxLen: Infinity },
+  schwer: { name: "schwer", lives: 2, maxWords: 8, baseSpeed: 35, speedPerPoint: 2.5, maxSpeed: 250, startSpawnMs: 2000, minSpawnMs: 700,  minLen: 6, maxLen: Infinity },
+};
+const PRESET_KEYS = { "1": "leicht", "2": "normal", "3": "schwer" };
+let difficulty = PRESETS.normal;
+
+const TARGET_SCALE = 1.35;    // zoom factor for the word being typed
+
+const field = document.getElementById("field");
+const scoreEl = document.getElementById("score");
+const livesEl = document.getElementById("lives");
+const wpmEl = document.getElementById("wpm");
+const overlay = document.getElementById("overlay");
+
+// --- sound (Web Audio, no files needed) ---
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+function blip(freq, dur, type, vol) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+function typeSound() { blip(480 + Math.random() * 120, 0.06, "square", 0.06); }
+function pingSound() { blip(1046, 0.35, "sine", 0.15); blip(1568, 0.5, "sine", 0.07); }
+
+// --- WPM ---
+let correctChars = 0;
+let startTime = 0;
+function updateWpm() {
+  const mins = (performance.now() - startTime) / 60000;
+  wpmEl.textContent = mins > 0 ? Math.round((correctChars / 5) / mins) : 0;
+}
+
+let words = [];        // { text, el, spans, typed, y, dead }
+let target = null;     // word currently being typed
+let score = 0;
+let lives = difficulty.lives;
+let spawnInterval = difficulty.startSpawnMs;
+let spawnAcc = 0;
+let wpmAcc = 0;
+let lastTime = 0;
+let rafId = null;
+let state = "idle";    // idle | playing | over
+
+function pickWord() {
+  const pool = WORDS.filter(w => w.length >= difficulty.minLen && w.length <= difficulty.maxLen);
+  const onScreen = new Set(words.filter(w => !w.dead).map(w => w.text));
+  let w;
+  do {
+    w = pool[Math.floor(Math.random() * pool.length)];
+  } while (onScreen.has(w) && words.length < pool.length);
+  return w;
+}
+
+function spawnWord() {
+  if (words.filter(w => !w.dead).length >= difficulty.maxWords) return;
+  const text = pickWord();
+  const el = document.createElement("div");
+  el.className = "word";
+  el.style.left = (4 + Math.random() * 78) + "%";
+  const spans = [];
+  for (const ch of text) {
+    const s = document.createElement("span");
+    s.textContent = ch;
+    el.appendChild(s);
+    spans.push(s);
+  }
+  field.appendChild(el);
+  const w = { text, el, spans, typed: 0, y: -34, dead: false };
+  words.push(w);
+  markNext(w);
+}
+
+function markNext(w) {
+  w.spans.forEach((s, i) => s.classList.toggle("next", i === w.typed && w === target));
+}
+
+function handleLetter(ch) {
+  if (!target || target.dead) {
+    // lock onto the lowest word whose next letter matches
+    let best = null;
+    for (const w of words) {
+      if (!w.dead && w.text[w.typed] === ch && (!best || w.y > best.y)) best = w;
+    }
+    if (!best) return flashError();
+    target = best;
+    target.el.classList.add("target");
+  }
+
+  const w = target;
+  if (w.text[w.typed] === ch) {
+    w.spans[w.typed].classList.add("hit");
+    w.typed++;
+    correctChars++;
+    typeSound();
+    if (w.typed >= w.text.length) completeWord(w);
+    else markNext(w);
+  } else {
+    flashError(w);
+  }
+}
+
+function completeWord(w) {
+  w.dead = true;
+  w.el.classList.add("done");
+  setTimeout(() => w.el.remove(), 300);
+  words = words.filter(x => x !== w);
+  if (target === w) target = null;
+  pingSound();
+  score++;
+  scoreEl.textContent = score;
+  spawnInterval = Math.max(difficulty.minSpawnMs, difficulty.startSpawnMs - score * 60);
+}
+
+function loseLife(w) {
+  w.dead = true;
+  w.el.classList.add("done");
+  setTimeout(() => w.el.remove(), 300);
+  words = words.filter(x => x !== w);
+  if (target === w) target = null;
+  lives--;
+  renderLives();
+  if (lives <= 0) gameOver();
+}
+
+function flashError(w) {
+  const el = w ? w.el : field;
+  el.classList.remove("shake");
+  void el.offsetWidth; // restart animation
+  el.classList.add("shake");
+}
+
+function renderLives() {
+  livesEl.innerHTML = "";
+  for (let i = 0; i < difficulty.lives; i++) {
+    const s = document.createElement("span");
+    s.textContent = "\u2764\uFE0E";
+    if (i >= lives) s.classList.add("lost");
+    livesEl.appendChild(s);
+  }
+}
+
+function currentSpeed() {
+  return Math.min(difficulty.baseSpeed + score * difficulty.speedPerPoint, difficulty.maxSpeed);
+}
+
+function tick(now) {
+  if (state !== "playing") return;
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  spawnAcc += dt * 1000;
+  if (spawnAcc >= spawnInterval) {
+    spawnAcc = 0;
+    spawnWord();
+  }
+
+  wpmAcc += dt;
+  if (wpmAcc >= 0.25) { wpmAcc = 0; updateWpm(); }
+
+  const speed = currentSpeed();
+  const floor = field.clientHeight - 10;
+  for (const w of words) {
+    if (w.dead) continue;
+    w.y += speed * dt;
+    w.el.style.transform = "translateY(" + w.y + "px)" + (w === target ? " scale(" + TARGET_SCALE + ")" : "");
+    if (w.y >= floor) loseLife(w);
+  }
+  words = words.filter(w => !w.dead);
+
+  rafId = requestAnimationFrame(tick);
+}
+
+function startGame() {
+  ensureAudio();
+  words.forEach(w => w.el.remove());
+  words = [];
+  target = null;
+  score = 0;
+  lives = difficulty.lives;
+  correctChars = 0;
+  startTime = performance.now();
+  wpmEl.textContent = "0";
+  spawnInterval = difficulty.startSpawnMs;
+  spawnAcc = difficulty.startSpawnMs; // spawn one word immediately
+  scoreEl.textContent = "0";
+  renderLives();
+  overlay.classList.add("hidden");
+  state = "playing";
+  lastTime = performance.now();
+  rafId = requestAnimationFrame(tick);
+}
+
+function gameOver() {
+  state = "over";
+  cancelAnimationFrame(rafId);
+  overlay.innerHTML =
+    "<h1>SPIEL VORBEI</h1>" +
+    '<p class="score">Punkte: ' + score + "</p>" +
+    "<p>Drücke Enter für eine neue Runde &mdash; Schwierigkeit: <b>" + difficulty.name + "</b></p>" +
+    "<p>Taste 1 = leicht &middot; 2 = normal &middot; 3 = schwer</p>";
+  overlay.classList.remove("hidden");
+}
+
+overlay.addEventListener("click", () => { if (state !== "playing") startGame(); });
+
+window.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+  if (state !== "playing") {
+    const preset = PRESET_KEYS[e.key];
+    if (preset) {
+      difficulty = PRESETS[preset];
+      startGame();
+      return;
+    }
+    if (state === "over" && e.key !== "Enter") return;
+    startGame();
+    return;
+  }
+
+  if (e.key.length !== 1) return;
+  const ch = e.key;
+  if (!/^[a-zA-ZäöüÄÖÜß]$/.test(ch)) return;
+  handleLetter(ch);
+});
+
+renderLives();
+</script>
+</body>
+</html>
