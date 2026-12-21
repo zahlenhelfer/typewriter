@@ -119,6 +119,13 @@ the red danger-zone gradient (`#field::after`), shake/vanish animations.
 The word you are typing is zoomed in via the `TARGET_SCALE` constant (JS,
 default 1.35) — it applies on every difficulty.
 
+Colors are CSS variables following the Christliche Schule Nordheide palette:
+`:root` holds the cream/parchment light theme (the default), `html.dark` the
+forest-green dark variant (gold is identical in both, matching the site).
+The start and game-over screens show a theme toggle in the top-right corner.
+On load the theme is chosen by: saved choice (`localStorage`) first, then the
+system setting (`prefers-color-scheme`), light otherwise.
+
 ## How it works (for future tweaking)
 
 - **Game loop:** `requestAnimationFrame` (`tick()`), delta-time based, so speed

@@ -7,11 +7,31 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
+  /* CSN-Buchholz palette (from csn-buchholz.de): light cream / parchment / gold
+     is the default; html.dark switches to the site's dark forest variant. */
+  :root {
+    --bg: #fdfaf1;
+    --fg: #132419;
+    --line: #dfdbce;
+    --muted-fg: #5c675d;
+    --gold: #dab060;
+    --gold-rgb: 218, 176, 96;
+    --danger-rgb: 204, 40, 39;
+  }
+
+  html.dark {
+    --bg: #05180e;
+    --fg: #f5f2e7;
+    --line: #142c1f;
+    --muted-fg: #acb19f;
+    --danger-rgb: 247, 93, 89;
+  }
+
   html, body {
     height: 100%;
     overflow: hidden;
-    background: #0e1116;
-    color: #e6e6e6;
+    background: var(--bg);
+    color: var(--fg);
     font-family: "SF Mono", "Menlo", "Consolas", monospace;
     user-select: none;
   }
@@ -27,7 +47,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 12px 20px;
-    border-bottom: 1px solid #232a33;
+    border-bottom: 1px solid var(--line);
     font-size: 18px;
   }
 
@@ -46,7 +66,7 @@
     position: absolute;
     left: 0; right: 0; bottom: 0;
     height: 56px;
-    background: linear-gradient(to top, rgba(255, 60, 60, .18), transparent);
+    background: linear-gradient(to top, rgba(var(--danger-rgb), .18), transparent);
     pointer-events: none;
   }
 
@@ -74,7 +94,7 @@
     text-underline-offset: 6px;
   }
 
-  .word.target { color: #7dd3fc; text-shadow: 0 0 14px rgba(125, 211, 252, .55); }
+  .word.target { color: var(--gold); text-shadow: 0 0 14px rgba(var(--gold-rgb), .55); }
 
   .word.shake { animation: shake .3s; }
   @keyframes shake {
@@ -90,9 +110,9 @@
 
   footer {
     padding: 8px 20px;
-    border-top: 1px solid #232a33;
+    border-top: 1px solid var(--line);
     font-size: 13px;
-    color: #6b7683;
+    color: var(--muted-fg);
     text-align: center;
   }
 
@@ -104,15 +124,34 @@
     align-items: center;
     justify-content: center;
     gap: 14px;
-    background: rgba(10, 12, 16, .88);
+    background: var(--bg);
     text-align: center;
     cursor: pointer;
   }
 
   #overlay.hidden { display: none; }
   #overlay h1 { font-size: 42px; letter-spacing: 4px; }
-  #overlay p { color: #9aa5b1; font-size: 16px; line-height: 1.7; }
-  #overlay .score { color: #7dd3fc; font-size: 24px; }
+  #overlay p { color: var(--muted-fg); font-size: 16px; line-height: 1.7; }
+  #overlay .score { color: var(--gold); font-size: 24px; }
+
+  #theme-toggle {
+    display: none;
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 2;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--muted-fg);
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #theme-toggle:hover { color: var(--fg); border-color: var(--gold); }
+  /* show the toggle only while the overlay (start / game-over screen) is up */
+  #overlay:not(.hidden) ~ #theme-toggle { display: block; }
 </style>
 </head>
 <body>
@@ -129,11 +168,11 @@
 <div id="overlay">
   <h1>TYPEWRITER</h1>
   <p>Wörter fallen von oben herab, wie beim Tetris.<br>
-     Tippe sie auf der Tastatur &mdash; jeder richtige Buchstabe verschwindet.<br>
-     Du hast 3 Leben.</p>
-  <p>Taste <b>1</b> = leicht &middot; <b>2</b> = normal &middot; <b>3</b> = schwer</p>
-  <p class="score">Drücke eine beliebige Taste zum Starten</p>
+     Tippe sie auf der Tastatur &mdash; jeder richtige Buchstabe verschwindet.</p>
+  <p class="score">Taste <b>1</b>/<b>2</b>/<b>3</b> startet das Spiel (leicht/normal/schwer)</p>
 </div>
+
+<button id="theme-toggle" type="button">🌙 Dunkel</button>
 
 <script>
 // Customize the word list here:
@@ -173,6 +212,29 @@ const scoreEl = document.getElementById("score");
 const livesEl = document.getElementById("lives");
 const wpmEl = document.getElementById("wpm");
 const overlay = document.getElementById("overlay");
+const themeToggle = document.getElementById("theme-toggle");
+
+// --- theme: light by default, dark on demand.
+// Startup order: saved choice (localStorage) wins, else the system setting
+// (prefers-color-scheme), else light.
+function setTheme(dark) {
+  document.documentElement.classList.toggle("dark", dark);
+  themeToggle.textContent = dark ? "☀ Hell" : "🌙 Dunkel";
+}
+themeToggle.addEventListener("click", () => {
+  const dark = !document.documentElement.classList.contains("dark");
+  setTheme(dark);
+  try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch (e) {}
+});
+let savedTheme = null;
+try { savedTheme = localStorage.getItem("theme"); } catch (e) {}
+if (savedTheme === "dark" || savedTheme === "light") {
+  setTheme(savedTheme === "dark");
+} else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+  setTheme(true);
+} else {
+  setTheme(false);
+}
 
 // --- sound (Web Audio, no files needed) ---
 let audioCtx = null;
