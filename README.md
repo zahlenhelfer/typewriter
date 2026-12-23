@@ -21,7 +21,7 @@ Or double-click the file, or drag it into a browser window. No server required.
 
 A headless smoke test (`test/smoke.js`) loads the game script with a stubbed
 DOM and simulates keypresses: starting via 1/2/3, hearts per difficulty,
-game over, and restart paths. Run it after every change:
+game over, restart paths, and the highscore boards. Run it after every change:
 
 ```sh
 node test/smoke.js
@@ -63,6 +63,14 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
 - A word reaching the bottom → lose one life (leicht: 5 hearts, normal: 3,
   schwer: 2). 0 lives = game over.
 - The header shows score (left), lives (center), and WPM (right).
+
+## Highscores
+
+After every game over, the game-over screen shows the best 10 rounds for the
+difficulty just played (rank, points, date). Boards are kept **per difficulty**
+(leicht/normal/schwer) and persisted in the browser's `localStorage` under the
+key `typewriter-highscores` — they survive reloads but are per-browser, per-device.
+Clearing that key (or the site data) resets the boards.
 
 ## Tuning guide
 
