@@ -134,6 +134,11 @@
   #overlay p { color: var(--muted-fg); font-size: 16px; line-height: 1.7; }
   #overlay .score { color: var(--gold); font-size: 24px; }
 
+  /* highscore board on the game-over screen */
+  #overlay table.highscores { border-collapse: collapse; font-size: 15px; }
+  #overlay table.highscores th { color: var(--muted-fg); font-size: 13px; font-weight: normal; padding: 0 18px 6px; border-bottom: 1px solid var(--line); }
+  #overlay table.highscores td { padding: 3px 18px; }
+
   #theme-toggle {
     display: none;
     position: fixed;
@@ -234,6 +239,30 @@ if (savedTheme === "dark" || savedTheme === "light") {
   setTheme(true);
 } else {
   setTheme(false);
+}
+
+// --- high scores: best 10 rounds per difficulty, persisted in localStorage ---
+const HS_KEY = "typewriter-highscores";
+const HS_MAX = 10;
+
+function loadHighscores() {
+  try {
+    const data = JSON.parse(localStorage.getItem(HS_KEY));
+    if (data && typeof data === "object" && !Array.isArray(data)) return data;
+  } catch (e) {}
+  return {};
+}
+
+// Records the finished round for the current difficulty and returns the
+// trimmed, sorted board (best first) for that difficulty.
+function recordHighscore() {
+  const all = loadHighscores();
+  const list = Array.isArray(all[difficulty.name]) ? all[difficulty.name] : [];
+  list.push({ score: score, date: new Date().toLocaleDateString("de-DE") });
+  list.sort((a, b) => b.score - a.score);
+  all[difficulty.name] = list.slice(0, HS_MAX);
+  try { localStorage.setItem(HS_KEY, JSON.stringify(all)); } catch (e) {}
+  return all[difficulty.name];
 }
 
 // --- sound (Web Audio, no files needed) ---
@@ -432,9 +461,14 @@ function startGame() {
 function gameOver() {
   state = "over";
   cancelAnimationFrame(rafId);
+  const rows = recordHighscore().map((entry, i) =>
+    "<tr><td>" + (i + 1) + ".</td><td>" + entry.score + "</td><td>" + entry.date + "</td></tr>"
+  ).join("");
   overlay.innerHTML =
     "<h1>SPIEL VORBEI</h1>" +
     '<p class="score">Punkte: ' + score + "</p>" +
+    "<p>Highscore<br>Schwierigkeit: <b>" + difficulty.name + "</b></p>" +
+    '<table class="highscores"><thead><tr><th>#</th><th>Punkte</th><th>Datum</th></tr></thead><tbody>' + rows + "</tbody></table>" +
     "<p>Drücke Enter für eine neue Runde &mdash; Schwierigkeit: <b>" + difficulty.name + "</b></p>" +
     "<p>Taste 1 = leicht &middot; 2 = normal &middot; 3 = schwer</p>";
   overlay.classList.remove("hidden");
