@@ -1,6 +1,8 @@
 // Headless smoke test for the Typewriter game (../index.html).
 // Stubs just enough DOM to load the game script and simulate keypresses:
-// start via 1/2/3, hearts per difficulty, game over, restart paths.
+// start via 1/2/3, hearts per difficulty, game over, restart paths, the
+// highscore boards, and the boss-word loop (exclusive spawn, fireworks,
+// post-boss speed boost).
 // Usage: node test/smoke.js [path/to/index.html]
 // Requires Node.js, no dependencies.
 const fs = require("fs");
@@ -15,7 +17,8 @@ const script = m[1];
 function makeEl() {
   const el = {
     children: [],
-    style: {},
+    parent: null,
+    style: { setProperty(k, v) { el.style[k] = v; } },
     textContent: "",
     clientHeight: 600,
     offsetWidth: 100,
@@ -26,10 +29,24 @@ function makeEl() {
       toggle(c, force) { if (force) this._s.add(c); else this._s.delete(c); },
       contains(c) { return this._s.has(c); },
     },
-    appendChild(c) { el.children.push(c); return c; },
-    remove() {},
+    appendChild(c) { c.parent = el; el.children.push(c); return c; },
+    remove() {
+      if (el.parent) {
+        const i = el.parent.children.indexOf(el);
+        if (i >= 0) el.parent.children.splice(i, 1);
+        el.parent = null;
+      }
+    },
     addEventListener() {},
   };
+  // className writes must stay visible through classList.contains()
+  Object.defineProperty(el, "className", {
+    get() { return Array.from(el.classList._s).join(" "); },
+    set(v) {
+      el.classList._s.clear();
+      String(v).split(/\s+/).filter(Boolean).forEach((c) => el.classList._s.add(c));
+    },
+  });
   let _html = "";
   Object.defineProperty(el, "innerHTML", {
     get() { return _html; },
@@ -46,7 +63,8 @@ global.document = {
 };
 const handlers = {};
 global.window = { addEventListener(type, fn) { handlers[type] = fn; } };
-global.performance = { now: () => Date.now() };
+let simTime = 0;
+global.performance = { now: () => simTime };
 const store = new Map();
 global.localStorage = {
   getItem: (k) => (store.has(k) ? store.get(k) : null),
@@ -68,9 +86,16 @@ function check(name, cond) {
 }
 const press = (key) => handlers.keydown({ key, ctrlKey: false, metaKey: false, altKey: false });
 function runFrames(n) {
-  let t = Date.now();
-  for (let i = 0; i < n && rafCb; i++) { t += 50; rafCb(t); }
+  // Monotonic simulated clock: 50 ms per frame, never rewinds between calls.
+  for (let i = 0; i < n && rafCb; i++) { simTime += 50; rafCb(simTime); }
 }
+const liveWords = () => els.field.children.filter(
+  (el) => el.classList.contains("word") && !el.classList.contains("done")
+);
+const transformY = (t) => {
+  const m = /translateY\(([-\d.]+)px\)/.exec(String(t));
+  return m ? parseFloat(m[1]) : NaN;
+};
 
 // 1. Script must load without throwing.
 let loadErr = null;
@@ -102,6 +127,50 @@ let hs = JSON.parse(store.get("typewriter-highscores"));
 check("leicht board capped at 10", hs.leicht.length === 10);
 check("leicht board sorted descending", hs.leicht.every((e, i) => i === 0 || hs.leicht[i - 1].score >= e.score));
 check("leicht board keeps the best scores", hs.leicht[0].score === 15 && hs.leicht[9].score === 6);
+
+// 3c. Boss word: after every 15 completed words one appears alone, in red.
+// Type the oldest (lowest) live word every frame batch until the score hits 15.
+press("1");
+check("boss game starts with 5 hearts", els.lives.children.length === 5);
+let guard = 0;
+while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
+  const ws = liveWords();
+  if (ws.length) for (const s of ws[0].children) press(s.textContent);
+  runFrames(6);
+}
+check("15 completed words trigger the boss", parseInt(els.score.textContent || "0", 10) === 15);
+check("boss word is the only word on screen", liveWords().length === 1);
+const bossEl = liveWords()[0];
+check("boss word carries the boss class (red)", bossEl && bossEl.classList.contains("boss"));
+const bossText = bossEl ? bossEl.children.map((s) => s.textContent).join("") : "";
+check("boss word has at least 10 letters", bossText.length >= 10);
+runFrames(200); // 10 s of game time
+check("no normal words spawn while the boss is on screen", liveWords().length === 1);
+
+// Beat the boss: it scores, fireworks burst, and the next 15 words fall faster.
+for (const s of bossEl.children) press(s.textContent);
+check("boss completion scores a point", parseInt(els.score.textContent, 10) === 16);
+check("boss word marked done", bossEl.classList.contains("done"));
+const sparks = els.field.children.filter((el) => el.classList.contains("spark"));
+check("fireworks appear when the boss word disappears", sparks.length > 0);
+
+// Speed boost: measure the fall speed of the first post-boss word over 5 s of
+// game time. With the x1.5 boost it must be ~42 px/s (leicht, score 16),
+// without it 28 px/s — clearly separated.
+runFrames(100);
+const wsAfterBoss = liveWords();
+check("words spawn again after the boss", wsAfterBoss.length >= 1);
+const y1 = transformY(wsAfterBoss[0].style.transform);
+runFrames(100);
+const wsAfterBoss2 = liveWords();
+const y2 = transformY(wsAfterBoss2[0].style.transform);
+const fallSpeed = (y2 - y1) / 5; // 200 frames x 50 ms = 5 s
+check("fall speed is boosted after the boss (~42 px/s)", fallSpeed > 38 && fallSpeed < 46);
+
+// Let the boosted game run until game over so the following sections can
+// restart from the game-over screen.
+runFrames(3000);
+check("post-boss game reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
 
 // 4. Game-over screen: "3" restarts as schwer with 2 hearts.
 press("3");

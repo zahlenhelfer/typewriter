@@ -21,7 +21,8 @@ Or double-click the file, or drag it into a browser window. No server required.
 
 A headless smoke test (`test/smoke.js`) loads the game script with a stubbed
 DOM and simulates keypresses: starting via 1/2/3, hearts per difficulty,
-game over, restart paths, and the highscore boards. Run it after every change:
+game over, restart paths, the highscore boards, and the boss-word loop
+(exclusive spawn, fireworks, speed boost). Run it after every change:
 
 ```sh
 node test/smoke.js
@@ -60,6 +61,12 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
   next required letter is underlined.
 - Wrong key = the word shakes, no letter is consumed.
 - Complete a word → +1 score, ping sound, next word spawns faster.
+- **Boss word:** every 15 completed words a boss word appears — a long word
+  (≥ 10 letters) from a separate list, shown in red, and it appears
+  **exclusively**: all other words on screen disappear and normal spawning
+  pauses while it falls. Beat it → small firework burst, +1 score, and the
+  next 15 words fall with a **1.5× speed boost**. Let it reach the floor and
+  you lose a life like any other word (the boss cycle then starts over).
 - A word reaching the bottom → lose one life (leicht: 5 hearts, normal: 3,
   schwer: 2). 0 lives = game over.
 - The header shows score (left), lives (center), and WPM (right).
@@ -102,6 +109,21 @@ Edit the values or add a fourth preset (plus a `PRESET_KEYS` entry) freely.
 The `WORDS` array (right above the constants) holds ~130 common basic German
 words. Add, remove, or replace freely — one string per word, commas between.
 Capitalization matters for matching, so keep German nouns capitalized.
+
+### Boss words
+
+The `BOSS_WORDS` array holds the boss words — keep every entry **≥ 10
+letters** (the smoke test enforces this for the word that appears). Tunables
+next to it:
+
+- `BOSS_EVERY` — completed words between boss appearances (default 15).
+- `BOSS_SPEED_MULT` — fall-speed multiplier for the boosted phase (default 1.5).
+- `BOSS_BOOST_WORDS` — how many words fall with the boosted speed after a boss
+  (default 15).
+
+Boss words ignore the difficulty's `minLen`/`maxLen` filter — they are their
+own pool. The firework burst is `fireworkBurst()` (26 DOM sparks with a CSS
+keyframe animation, no canvas needed).
 
 ### Sounds
 
