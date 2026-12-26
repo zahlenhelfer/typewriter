@@ -138,11 +138,15 @@
     font-weight: bold;
     text-shadow: 0 0 10px rgba(var(--danger-rgb), .6);
     pointer-events: none;
-    animation: popup-rise 1s ease-out forwards;
+    animation: popup-rise 1.8s ease-out forwards;
   }
+  /* pop in with an overshoot, hold readable, then rise away and fade */
   @keyframes popup-rise {
-    from { opacity: 1; transform: translate(-50%, 0); }
-    to { opacity: 0; transform: translate(-50%, -60px); }
+    0% { opacity: 0; transform: translate(-50%, 12px) scale(.4); }
+    15% { opacity: 1; transform: translate(-50%, 0) scale(1.18); }
+    28% { transform: translate(-50%, 0) scale(1); }
+    65% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -70px) scale(1); }
   }
 
   footer {
@@ -501,7 +505,8 @@ function flashError(w) {
   el.classList.add("shake");
 }
 
-// Floating "+5" popup at the defeated boss word's position; rises and fades.
+// Floating "+5" popup at the defeated boss word's position. Removal timeout
+// must match the popup-rise CSS animation duration (1.8 s).
 function pointsPopup(w) {
   const el = document.createElement("div");
   el.className = "points-popup";
@@ -509,7 +514,7 @@ function pointsPopup(w) {
   el.style.left = ((w.el.offsetLeft || 0) + (w.el.offsetWidth || 0) / 2) + "px";
   el.style.top = w.y + "px";
   field.appendChild(el);
-  setTimeout(() => el.remove(), 1000);
+  setTimeout(() => el.remove(), 1900);
 }
 
 // Firework finale when a boss word is defeated: three staggered bursts that
