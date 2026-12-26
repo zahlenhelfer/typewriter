@@ -147,16 +147,17 @@ check("boss word has at least 10 letters", bossText.length >= 10);
 runFrames(200); // 10 s of game time
 check("no normal words spawn while the boss is on screen", liveWords().length === 1);
 
-// Beat the boss: it scores, fireworks burst, and the next 15 words fall faster.
+// Beat the boss: it scores BOSS_POINTS (5), fireworks burst, and the next 15
+// words fall faster.
 for (const s of bossEl.children) press(s.textContent);
-check("boss completion scores a point", parseInt(els.score.textContent, 10) === 16);
+check("boss completion scores 5 points", parseInt(els.score.textContent, 10) === 20);
 check("boss word marked done", bossEl.classList.contains("done"));
 const sparks = els.field.children.filter((el) => el.classList.contains("spark"));
-check("fireworks appear when the boss word disappears", sparks.length > 0);
+check("fireworks appear when the boss word disappears", sparks.length >= 30);
 
 // Speed boost: measure the fall speed of the first post-boss word over 5 s of
-// game time. With the x1.5 boost it must be ~42 px/s (leicht, score 16),
-// without it 28 px/s — clearly separated.
+// game time. With the x1.5 boost it must be ~48 px/s (leicht, score 20),
+// without it 32 px/s — clearly separated.
 runFrames(100);
 const wsAfterBoss = liveWords();
 check("words spawn again after the boss", wsAfterBoss.length >= 1);
@@ -165,7 +166,7 @@ runFrames(100);
 const wsAfterBoss2 = liveWords();
 const y2 = transformY(wsAfterBoss2[0].style.transform);
 const fallSpeed = (y2 - y1) / 5; // 200 frames x 50 ms = 5 s
-check("fall speed is boosted after the boss (~42 px/s)", fallSpeed > 38 && fallSpeed < 46);
+check("fall speed is boosted after the boss (~48 px/s)", fallSpeed > 44 && fallSpeed < 52);
 
 // Let the boosted game run until game over so the following sections can
 // restart from the game-over screen.

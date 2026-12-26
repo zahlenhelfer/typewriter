@@ -247,6 +247,7 @@ const BOSS_WORDS = [
 const BOSS_EVERY = 15;        // completed words between boss appearances
 const BOSS_SPEED_MULT = 1.5;  // fall-speed multiplier for the words after a boss
 const BOSS_BOOST_WORDS = 15;  // how many words fall with the boosted speed
+const BOSS_POINTS = 5;         // score awarded for beating a boss word
 
 const TARGET_SCALE = 1.35;    // zoom factor for the word being typed
 
@@ -312,9 +313,9 @@ function ensureAudio() {
   }
   if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
 }
-function blip(freq, dur, type, vol) {
+function blipAt(freq, dur, type, vol, delay) {
   if (!audioCtx) return;
-  const t = audioCtx.currentTime;
+  const t = audioCtx.currentTime + delay;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
   osc.type = type;
@@ -325,8 +326,17 @@ function blip(freq, dur, type, vol) {
   osc.start(t);
   osc.stop(t + dur + 0.02);
 }
+function blip(freq, dur, type, vol) { blipAt(freq, dur, type, vol, 0); }
 function typeSound() { blip(480 + Math.random() * 120, 0.06, "square", 0.06); }
 function pingSound() { blip(1046, 0.35, "sine", 0.15); blip(1568, 0.5, "sine", 0.07); }
+// Small "tataaa" victory jingle when a boss word is defeated: three short
+// rising notes, then the top note held long.
+function fanfareSound() {
+  blipAt(523.25, 0.09, "square", 0.12, 0.00); // C5  ta
+  blipAt(659.25, 0.09, "square", 0.12, 0.11); // E5  ta
+  blipAt(783.99, 0.09, "square", 0.12, 0.22); // G5  ta
+  blipAt(1046.5, 0.60, "square", 0.14, 0.33); // C6  aaa
+}
 
 // --- WPM ---
 let correctChars = 0;
@@ -429,13 +439,15 @@ function completeWord(w) {
   words = words.filter(x => x !== w);
   if (target === w) target = null;
   pingSound();
-  score++;
+  score += w.isBoss ? BOSS_POINTS : 1;
   scoreEl.textContent = score;
   spawnInterval = Math.max(difficulty.minSpawnMs, difficulty.startSpawnMs - score * 60);
   if (w.isBoss) {
-    // Boss beaten: fireworks, and the next BOSS_BOOST_WORDS words fall faster.
+    // Boss beaten: firework finale + "tataaa" fanfare, and the next
+    // BOSS_BOOST_WORDS words fall faster.
     bossActive = false;
     bossBoostWords = BOSS_BOOST_WORDS;
+    fanfareSound();
     fireworkBurst(w);
   } else {
     if (bossBoostWords > 0) bossBoostWords--;
@@ -469,25 +481,31 @@ function flashError(w) {
   el.classList.add("shake");
 }
 
-// Small firework burst at the position of a defeated boss word.
+// Firework finale when a boss word is defeated: three staggered bursts that
+// spread wider with each shell. The first burst is synchronous so it also
+// shows up in the headless smoke test.
 function fireworkBurst(w) {
   const x = (w.el.offsetLeft || 0) + (w.el.offsetWidth || 0) / 2;
   const y = w.y;
   const colors = ["#dab060", "#f75d59", "#ffd700", "#ff9d42", "#ff6b5e"];
-  const N = 26;
-  for (let i = 0; i < N; i++) {
-    const s = document.createElement("span");
-    s.className = "spark";
-    const angle = (Math.PI * 2 * i) / N + Math.random() * 0.4;
-    const dist = 40 + Math.random() * 80;
-    s.style.left = x + "px";
-    s.style.top = y + "px";
-    s.style.background = colors[i % colors.length];
-    s.style.setProperty("--dx", (Math.cos(angle) * dist).toFixed(1) + "px");
-    s.style.setProperty("--dy", (Math.sin(angle) * dist).toFixed(1) + "px");
-    field.appendChild(s);
-    setTimeout(() => s.remove(), 800);
-  }
+  const burst = (count, spread, offset) => {
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement("span");
+      s.className = "spark";
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const dist = spread * (0.5 + Math.random());
+      s.style.left = x + "px";
+      s.style.top = y + "px";
+      s.style.background = colors[(i + offset) % colors.length];
+      s.style.setProperty("--dx", (Math.cos(angle) * dist).toFixed(1) + "px");
+      s.style.setProperty("--dy", (Math.sin(angle) * dist).toFixed(1) + "px");
+      field.appendChild(s);
+      setTimeout(() => s.remove(), 800);
+    }
+  };
+  burst(30, 90, 0);
+  setTimeout(() => burst(30, 130, 1), 150);
+  setTimeout(() => burst(30, 170, 2), 300);
 }
 
 function renderLives() {

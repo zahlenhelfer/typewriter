@@ -64,9 +64,10 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
 - **Boss word:** every 15 completed words a boss word appears — a long word
   (≥ 10 letters) from a separate list, shown in red, and it appears
   **exclusively**: all other words on screen disappear and normal spawning
-  pauses while it falls. Beat it → small firework burst, +1 score, and the
-  next 15 words fall with a **1.5× speed boost**. Let it reach the floor and
-  you lose a life like any other word (the boss cycle then starts over).
+  pauses while it falls. Beat it → firework finale and a short "tataaa"
+  fanfare, **+5 score**, and the next 15 words fall with a **1.5× speed
+  boost**. Let it reach the floor and you lose a life like any other word
+  (the boss cycle then starts over).
 - A word reaching the bottom → lose one life (leicht: 5 hearts, normal: 3,
   schwer: 2). 0 lives = game over.
 - The header shows score (left), lives (center), and WPM (right).
@@ -120,19 +121,24 @@ next to it:
 - `BOSS_SPEED_MULT` — fall-speed multiplier for the boosted phase (default 1.5).
 - `BOSS_BOOST_WORDS` — how many words fall with the boosted speed after a boss
   (default 15).
+- `BOSS_POINTS` — score awarded for beating a boss word (default 5).
 
 Boss words ignore the difficulty's `minLen`/`maxLen` filter — they are their
-own pool. The firework burst is `fireworkBurst()` (26 DOM sparks with a CSS
-keyframe animation, no canvas needed).
+own pool. The firework finale is `fireworkBurst()` (three staggered bursts of
+30 DOM sparks each, widening with every shell; pure CSS keyframe animation, no
+canvas needed).
 
 ### Sounds
 
-Two functions near the top of the script, synthesized with the Web Audio API
+Three functions near the top of the script, synthesized with the Web Audio API
 (no audio files):
 
 - `typeSound()` — short square-wave blip on each correct letter (slight random
   pitch variation). Change `freq`, `dur`, `type`, `vol` args in `blip(...)`.
 - `pingSound()` — two-tone sine ping when a word is completed.
+- `fanfareSound()` — the short "tataaa" victory jingle (four rising
+  square-wave notes, top note held) when a boss word is defeated. Uses
+  `blipAt(...)`, the delay-aware variant of `blip(...)`.
 
 To use real audio files instead, replace these functions with `Audio` elements.
 
