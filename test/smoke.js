@@ -71,9 +71,14 @@ global.localStorage = {
   setItem: (k, v) => { store.set(k, String(v)); },
   removeItem: (k) => { store.delete(k); },
 };
-// Seed 15 previous leicht scores (unsorted) so the board's cap/sort can be verified.
+// Seed 15 previous leicht scores (unsorted) so the board's cap/sort can be verified,
+// plus two more score-10 rounds with word counts to verify the tie-breaker.
 store.set("typewriter-highscores", JSON.stringify({
-  leicht: [5, 4, 3, 2, 1, 9, 8, 7, 6, 15, 14, 13, 12, 11, 10].map((score) => ({ score, date: "01.01.2026" })),
+  leicht: [
+    ...[5, 4, 3, 2, 1, 9, 8, 7, 6, 15, 14, 13, 12, 11, 10].map((score) => ({ score, date: "01.01.2026" })),
+    { score: 10, words: 25, date: "01.01.2026" },
+    { score: 10, words: 7, date: "01.01.2026" },
+  ],
 }));
 let rafCb = null;
 global.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
@@ -121,12 +126,16 @@ check("leicht reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI")
 check("game-over screen shows the highscore board", els.overlay.innerHTML.includes("highscores"));
 
 // 3b. Highscore board: best 10 per difficulty, sorted descending, kept separate.
-// The seeded leicht list had 15 entries; the new round (score 0) must not push
-// any of the top 10 off except the weakest seeded one, and the board caps at 10.
+// The seeded leicht list had 17 entries (incl. two tied score-10 rounds); the
+// new round (score 0) must not push any of the top 10 off except the weakest
+// seeded one, and the board caps at 10.
 let hs = JSON.parse(store.get("typewriter-highscores"));
 check("leicht board capped at 10", hs.leicht.length === 10);
 check("leicht board sorted descending", hs.leicht.every((e, i) => i === 0 || hs.leicht[i - 1].score >= e.score));
-check("leicht board keeps the best scores", hs.leicht[0].score === 15 && hs.leicht[9].score === 6);
+check("leicht board keeps the best scores", hs.leicht[0].score === 15 && hs.leicht[9].score === 8);
+check("tied scores are ordered by words descending",
+  hs.leicht[5].score === 10 && hs.leicht[5].words === 25 &&
+  hs.leicht[6].words === 7 && hs.leicht[7].words === undefined);
 
 // 3c. Boss word: after every 15 completed words one appears alone, in red.
 // Type the oldest (lowest) live word every frame batch until the score hits 15.

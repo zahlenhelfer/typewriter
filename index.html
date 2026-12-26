@@ -318,7 +318,9 @@ function recordHighscore() {
   const all = loadHighscores();
   const list = Array.isArray(all[difficulty.name]) ? all[difficulty.name] : [];
   list.push({ score: score, words: wordsSolved, date: new Date().toLocaleDateString("de-DE") });
-  list.sort((a, b) => b.score - a.score);
+  // Primary: points. Tie-breaker: solved words (more is better); entries from
+  // before the words column existed count as 0 words.
+  list.sort((a, b) => b.score - a.score || (b.words || 0) - (a.words || 0));
   all[difficulty.name] = list.slice(0, HS_MAX);
   try { localStorage.setItem(HS_KEY, JSON.stringify(all)); } catch (e) {}
   return all[difficulty.name];

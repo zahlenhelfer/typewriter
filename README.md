@@ -82,7 +82,8 @@ difficulty just played (rank, points, solved words, date). Boards are kept
 `localStorage` under the key `typewriter-highscores` — they survive reloads
 but are per-browser, per-device. Clearing that key (or the site data) resets
 the boards. Entries recorded before the words column existed show "–" in that
-column.
+column, and rounds with equal points are ranked by solved words (more words
+first).
 
 ## Tuning guide
 
