@@ -130,6 +130,21 @@
     to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); }
   }
 
+  /* floating "+5" popup when a boss word is defeated */
+  .points-popup {
+    position: absolute;
+    color: rgb(var(--danger-rgb));
+    font-size: 28px;
+    font-weight: bold;
+    text-shadow: 0 0 10px rgba(var(--danger-rgb), .6);
+    pointer-events: none;
+    animation: popup-rise 1s ease-out forwards;
+  }
+  @keyframes popup-rise {
+    from { opacity: 1; transform: translate(-50%, 0); }
+    to { opacity: 0; transform: translate(-50%, -60px); }
+  }
+
   footer {
     padding: 8px 20px;
     border-top: 1px solid var(--line);
@@ -447,12 +462,13 @@ function completeWord(w) {
   solvedEl.textContent = wordsSolved;
   spawnInterval = Math.max(difficulty.minSpawnMs, difficulty.startSpawnMs - score * 60);
   if (w.isBoss) {
-    // Boss beaten: firework finale + "tataaa" fanfare, and the next
-    // BOSS_BOOST_WORDS words fall faster.
+    // Boss beaten: firework finale, "+5" popup, "tataaa" fanfare — and the
+    // next BOSS_BOOST_WORDS words fall faster.
     bossActive = false;
     bossBoostWords = BOSS_BOOST_WORDS;
     fanfareSound();
     fireworkBurst(w);
+    pointsPopup(w);
   } else {
     if (bossBoostWords > 0) bossBoostWords--;
     wordsSinceBoss++;
@@ -483,6 +499,17 @@ function flashError(w) {
   el.classList.remove("shake");
   void el.offsetWidth; // restart animation
   el.classList.add("shake");
+}
+
+// Floating "+5" popup at the defeated boss word's position; rises and fades.
+function pointsPopup(w) {
+  const el = document.createElement("div");
+  el.className = "points-popup";
+  el.textContent = "+" + BOSS_POINTS;
+  el.style.left = ((w.el.offsetLeft || 0) + (w.el.offsetWidth || 0) / 2) + "px";
+  el.style.top = w.y + "px";
+  field.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
 }
 
 // Firework finale when a boss word is defeated: three staggered bursts that

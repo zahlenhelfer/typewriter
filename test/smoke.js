@@ -153,6 +153,8 @@ check("no normal words spawn while the boss is on screen", liveWords().length ==
 for (const s of bossEl.children) press(s.textContent);
 check("boss completion scores 5 points", parseInt(els.score.textContent, 10) === 20);
 check("solved counter counts the boss word too", String(els.solved.textContent) === "16");
+const popups = els.field.children.filter((el) => el.classList.contains("points-popup"));
+check("'+5' popup appears when the boss word is cleared", popups.length === 1 && popups[0].textContent === "+5");
 check("boss word marked done", bossEl.classList.contains("done"));
 const sparks = els.field.children.filter((el) => el.classList.contains("spark"));
 check("fireworks appear when the boss word disappears", sparks.length >= 30);

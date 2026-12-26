@@ -64,10 +64,10 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
 - **Boss word:** every 15 completed words a boss word appears — a long word
   (≥ 10 letters) from a separate list, shown in red, and it appears
   **exclusively**: all other words on screen disappear and normal spawning
-  pauses while it falls. Beat it → firework finale and a short "tataaa"
-  fanfare, **+5 score**, and the next 15 words fall with a **1.5× speed
-  boost**. Let it reach the floor and you lose a life like any other word
-  (the boss cycle then starts over).
+  pauses while it falls. Beat it → firework finale, a floating "+5" popup,
+  and a short "tataaa" fanfare, **+5 score**, and the next 15 words fall
+  with a **1.5× speed boost**. Let it reach the floor and you lose a life
+  like any other word (the boss cycle then starts over).
 - A word reaching the bottom → lose one life (leicht: 5 hearts, normal: 3,
   schwer: 2). 0 lives = game over.
 - The header shows score and the solved-words counter (left — the counter
