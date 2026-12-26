@@ -184,7 +184,7 @@
 <body>
 <div id="app">
   <header>
-    <div>Punkte: <b id="score">0</b></div>
+    <div>Punkte: <b id="score">0</b> &middot; Wörter: <b id="solved">0</b></div>
     <div id="lives"></div>
     <div>Wörter/Min: <b id="wpm">0</b></div>
   </header>
@@ -253,6 +253,7 @@ const TARGET_SCALE = 1.35;    // zoom factor for the word being typed
 
 const field = document.getElementById("field");
 const scoreEl = document.getElementById("score");
+const solvedEl = document.getElementById("solved");
 const livesEl = document.getElementById("lives");
 const wpmEl = document.getElementById("wpm");
 const overlay = document.getElementById("overlay");
@@ -349,6 +350,7 @@ function updateWpm() {
 let words = [];        // { text, el, spans, typed, y, dead, isBoss }
 let target = null;     // word currently being typed
 let score = 0;
+let wordsSolved = 0;   // completed words (incl. boss words), independent of score
 let lives = difficulty.lives;
 let spawnInterval = difficulty.startSpawnMs;
 let spawnAcc = 0;
@@ -441,6 +443,8 @@ function completeWord(w) {
   pingSound();
   score += w.isBoss ? BOSS_POINTS : 1;
   scoreEl.textContent = score;
+  wordsSolved++;
+  solvedEl.textContent = wordsSolved;
   spawnInterval = Math.max(difficulty.minSpawnMs, difficulty.startSpawnMs - score * 60);
   if (w.isBoss) {
     // Boss beaten: firework finale + "tataaa" fanfare, and the next
@@ -568,7 +572,9 @@ function startGame() {
   wordsSinceBoss = 0;
   bossActive = false;
   bossBoostWords = 0;
+  wordsSolved = 0;
   scoreEl.textContent = "0";
+  solvedEl.textContent = "0";
   renderLives();
   overlay.classList.add("hidden");
   state = "playing";

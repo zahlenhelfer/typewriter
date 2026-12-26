@@ -139,6 +139,7 @@ while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
   runFrames(6);
 }
 check("15 completed words trigger the boss", parseInt(els.score.textContent || "0", 10) === 15);
+check("solved counter tracks completed words", String(els.solved.textContent) === "15");
 check("boss word is the only word on screen", liveWords().length === 1);
 const bossEl = liveWords()[0];
 check("boss word carries the boss class (red)", bossEl && bossEl.classList.contains("boss"));
@@ -151,6 +152,7 @@ check("no normal words spawn while the boss is on screen", liveWords().length ==
 // words fall faster.
 for (const s of bossEl.children) press(s.textContent);
 check("boss completion scores 5 points", parseInt(els.score.textContent, 10) === 20);
+check("solved counter counts the boss word too", String(els.solved.textContent) === "16");
 check("boss word marked done", bossEl.classList.contains("done"));
 const sparks = els.field.children.filter((el) => el.classList.contains("spark"));
 check("fireworks appear when the boss word disappears", sparks.length >= 30);
@@ -176,6 +178,7 @@ check("post-boss game reaches game over", els.overlay.innerHTML.includes("SPIEL 
 // 4. Game-over screen: "3" restarts as schwer with 2 hearts.
 press("3");
 check("key 3 restarts as schwer: 2 hearts", rafCb !== null && els.lives.children.length === 2);
+check("solved counter resets on restart", String(els.solved.textContent) === "0");
 runFrames(2500);
 check("schwer reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
 hs = JSON.parse(store.get("typewriter-highscores"));

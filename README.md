@@ -70,7 +70,9 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
   (the boss cycle then starts over).
 - A word reaching the bottom → lose one life (leicht: 5 hearts, normal: 3,
   schwer: 2). 0 lives = game over.
-- The header shows score (left), lives (center), and WPM (right).
+- The header shows score and the solved-words counter (left — the counter
+  counts every completed word, boss words included, while the score gives a
+  boss word 5 points), lives (center), and WPM (right).
 
 ## Highscores
 
