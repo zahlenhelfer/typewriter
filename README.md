@@ -77,10 +77,12 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
 ## Highscores
 
 After every game over, the game-over screen shows the best 10 rounds for the
-difficulty just played (rank, points, date). Boards are kept **per difficulty**
-(leicht/normal/schwer) and persisted in the browser's `localStorage` under the
-key `typewriter-highscores` — they survive reloads but are per-browser, per-device.
-Clearing that key (or the site data) resets the boards.
+difficulty just played (rank, points, solved words, date). Boards are kept
+**per difficulty** (leicht/normal/schwer) and persisted in the browser's
+`localStorage` under the key `typewriter-highscores` — they survive reloads
+but are per-browser, per-device. Clearing that key (or the site data) resets
+the boards. Entries recorded before the words column existed show "–" in that
+column.
 
 ## Tuning guide
 

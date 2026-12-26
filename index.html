@@ -313,7 +313,7 @@ function loadHighscores() {
 function recordHighscore() {
   const all = loadHighscores();
   const list = Array.isArray(all[difficulty.name]) ? all[difficulty.name] : [];
-  list.push({ score: score, date: new Date().toLocaleDateString("de-DE") });
+  list.push({ score: score, words: wordsSolved, date: new Date().toLocaleDateString("de-DE") });
   list.sort((a, b) => b.score - a.score);
   all[difficulty.name] = list.slice(0, HS_MAX);
   try { localStorage.setItem(HS_KEY, JSON.stringify(all)); } catch (e) {}
@@ -613,13 +613,13 @@ function gameOver() {
   state = "over";
   cancelAnimationFrame(rafId);
   const rows = recordHighscore().map((entry, i) =>
-    "<tr><td>" + (i + 1) + ".</td><td>" + entry.score + "</td><td>" + entry.date + "</td></tr>"
+    "<tr><td>" + (i + 1) + ".</td><td>" + entry.score + "</td><td>" + (entry.words != null ? entry.words : "&ndash;") + "</td><td>" + entry.date + "</td></tr>"
   ).join("");
   overlay.innerHTML =
     "<h1>SPIEL VORBEI</h1>" +
     '<p class="score">Punkte: ' + score + "</p>" +
     "<p>Highscore<br>Schwierigkeit: <b>" + difficulty.name + "</b></p>" +
-    '<table class="highscores"><thead><tr><th>#</th><th>Punkte</th><th>Datum</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+    '<table class="highscores"><thead><tr><th>#</th><th>Punkte</th><th>Wörter</th><th>Datum</th></tr></thead><tbody>' + rows + "</tbody></table>" +
     "<p>Drücke Enter für eine neue Runde &mdash; Schwierigkeit: <b>" + difficulty.name + "</b></p>" +
     "<p>Taste 1 = leicht &middot; 2 = normal &middot; 3 = schwer</p>";
   overlay.classList.remove("hidden");

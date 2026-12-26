@@ -176,6 +176,9 @@ check("fall speed is boosted after the boss (~48 px/s)", fallSpeed > 44 && fallS
 // restart from the game-over screen.
 runFrames(3000);
 check("post-boss game reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
+hs = JSON.parse(store.get("typewriter-highscores"));
+check("highscore entry records the solved-words count", hs.leicht[0].score === 20 && hs.leicht[0].words === 16);
+check("game-over table has a Wörter column", els.overlay.innerHTML.includes("Wörter"));
 
 // 4. Game-over screen: "3" restarts as schwer with 2 hearts.
 press("3");
