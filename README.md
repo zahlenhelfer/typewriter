@@ -21,8 +21,9 @@ Or double-click the file, or drag it into a browser window. No server required.
 
 A headless smoke test (`test/smoke.js`) loads the game script with a stubbed
 DOM and simulates keypresses: starting via 1/2/3, hearts per difficulty,
-game over, restart paths, the highscore boards, and the boss-word loop
-(exclusive spawn, fireworks, speed boost). Run it after every change:
+game over, restart paths, the highscore boards (cap, sort, words tie-breaker),
+and the boss-word loop (exclusive spawn, fireworks, "+5" popup, speed boost).
+Run it after every change:
 
 ```sh
 node test/smoke.js
@@ -57,7 +58,7 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
   intentional German typing practice).
 - Umlauts (ä ö ü ß) are matched exactly; the word list assumes a **German
   keyboard layout**.
-- The word you are typing glows blue and is zoomed in (`TARGET_SCALE`); the
+- The word you are typing glows gold and is zoomed in (`TARGET_SCALE`); the
   next required letter is underlined.
 - Wrong key = the word shakes, no letter is consumed.
 - Complete a word → +1 score, ping sound, next word spawns faster.
@@ -156,9 +157,14 @@ draws `difficulty.lives` hearts — change the preset values to tune.
 ### Look & feel
 
 All styling is in the `<style>` block in `<head>`: colors, fonts, word size,
-the red danger-zone gradient (`#field::after`), shake/vanish animations.
+the red danger-zone gradient (`#field::after`), shake/vanish animations, the
+boss word's red styling, the firework sparks and the "+5" popup.
 The word you are typing is zoomed in via the `TARGET_SCALE` constant (JS,
 default 1.35) — it applies on every difficulty.
+
+Gotcha: the floating "+5" popup lives in two places that must stay in sync —
+the `.points-popup` CSS animation (1.8 s) and the removal timeout in
+`pointsPopup()` (JS).
 
 Colors are CSS variables following the Christliche Schule Nordheide palette:
 `:root` holds the cream/parchment light theme (the default), `html.dark` the
@@ -177,6 +183,11 @@ system setting (`prefers-color-scheme`), light otherwise.
 - **Targeting:** the first letter typed locks onto the *lowest* matching word
   (`.target` class). When it's completed or hits the bottom, targeting clears
   and the next matching letter starts a new word.
+- **Boss word:** `completeWord()` counts completed normal words; every
+  `BOSS_EVERY` of them it calls `spawnBoss()`, which clears the field and sets
+  `bossActive` (normal spawning pauses in `tick()`). Beating it sets
+  `bossBoostWords` — while that counter is above 0, `currentSpeed()` applies
+  the `BOSS_SPEED_MULT` multiplier and every completed word decrements it.
 - **WPM** = (correct letters ÷ 5) ÷ elapsed minutes, the standard typing-test
   formula, refreshed 4×/sec.
 - **State machine:** `idle → playing → over`, driven by the overlay.
