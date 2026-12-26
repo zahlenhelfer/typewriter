@@ -1,6 +1,8 @@
 // Headless smoke test for the Typewriter game (../index.html).
 // Stubs just enough DOM to load the game script and simulate keypresses:
-// start via 1/2/3, hearts per difficulty, game over, restart paths.
+// start via 1/2/3, hearts per difficulty, game over, restart paths, the
+// highscore boards, and the boss-word loop (exclusive spawn, fireworks,
+// post-boss speed boost).
 // Usage: node test/smoke.js [path/to/index.html]
 // Requires Node.js, no dependencies.
 const fs = require("fs");
@@ -15,7 +17,8 @@ const script = m[1];
 function makeEl() {
   const el = {
     children: [],
-    style: {},
+    parent: null,
+    style: { setProperty(k, v) { el.style[k] = v; } },
     textContent: "",
     clientHeight: 600,
     offsetWidth: 100,
@@ -26,10 +29,24 @@ function makeEl() {
       toggle(c, force) { if (force) this._s.add(c); else this._s.delete(c); },
       contains(c) { return this._s.has(c); },
     },
-    appendChild(c) { el.children.push(c); return c; },
-    remove() {},
+    appendChild(c) { c.parent = el; el.children.push(c); return c; },
+    remove() {
+      if (el.parent) {
+        const i = el.parent.children.indexOf(el);
+        if (i >= 0) el.parent.children.splice(i, 1);
+        el.parent = null;
+      }
+    },
     addEventListener() {},
   };
+  // className writes must stay visible through classList.contains()
+  Object.defineProperty(el, "className", {
+    get() { return Array.from(el.classList._s).join(" "); },
+    set(v) {
+      el.classList._s.clear();
+      String(v).split(/\s+/).filter(Boolean).forEach((c) => el.classList._s.add(c));
+    },
+  });
   let _html = "";
   Object.defineProperty(el, "innerHTML", {
     get() { return _html; },
@@ -46,16 +63,22 @@ global.document = {
 };
 const handlers = {};
 global.window = { addEventListener(type, fn) { handlers[type] = fn; } };
-global.performance = { now: () => Date.now() };
+let simTime = 0;
+global.performance = { now: () => simTime };
 const store = new Map();
 global.localStorage = {
   getItem: (k) => (store.has(k) ? store.get(k) : null),
   setItem: (k, v) => { store.set(k, String(v)); },
   removeItem: (k) => { store.delete(k); },
 };
-// Seed 15 previous leicht scores (unsorted) so the board's cap/sort can be verified.
+// Seed 15 previous leicht scores (unsorted) so the board's cap/sort can be verified,
+// plus two more score-10 rounds with word counts to verify the tie-breaker.
 store.set("typewriter-highscores", JSON.stringify({
-  leicht: [5, 4, 3, 2, 1, 9, 8, 7, 6, 15, 14, 13, 12, 11, 10].map((score) => ({ score, date: "01.01.2026" })),
+  leicht: [
+    ...[5, 4, 3, 2, 1, 9, 8, 7, 6, 15, 14, 13, 12, 11, 10].map((score) => ({ score, date: "01.01.2026" })),
+    { score: 10, words: 25, date: "01.01.2026" },
+    { score: 10, words: 7, date: "01.01.2026" },
+  ],
 }));
 let rafCb = null;
 global.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
@@ -68,9 +91,16 @@ function check(name, cond) {
 }
 const press = (key) => handlers.keydown({ key, ctrlKey: false, metaKey: false, altKey: false });
 function runFrames(n) {
-  let t = Date.now();
-  for (let i = 0; i < n && rafCb; i++) { t += 50; rafCb(t); }
+  // Monotonic simulated clock: 50 ms per frame, never rewinds between calls.
+  for (let i = 0; i < n && rafCb; i++) { simTime += 50; rafCb(simTime); }
 }
+const liveWords = () => els.field.children.filter(
+  (el) => el.classList.contains("word") && !el.classList.contains("done")
+);
+const transformY = (t) => {
+  const m = /translateY\(([-\d.]+)px\)/.exec(String(t));
+  return m ? parseFloat(m[1]) : NaN;
+};
 
 // 1. Script must load without throwing.
 let loadErr = null;
@@ -96,16 +126,73 @@ check("leicht reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI")
 check("game-over screen shows the highscore board", els.overlay.innerHTML.includes("highscores"));
 
 // 3b. Highscore board: best 10 per difficulty, sorted descending, kept separate.
-// The seeded leicht list had 15 entries; the new round (score 0) must not push
-// any of the top 10 off except the weakest seeded one, and the board caps at 10.
+// The seeded leicht list had 17 entries (incl. two tied score-10 rounds); the
+// new round (score 0) must not push any of the top 10 off except the weakest
+// seeded one, and the board caps at 10.
 let hs = JSON.parse(store.get("typewriter-highscores"));
 check("leicht board capped at 10", hs.leicht.length === 10);
 check("leicht board sorted descending", hs.leicht.every((e, i) => i === 0 || hs.leicht[i - 1].score >= e.score));
-check("leicht board keeps the best scores", hs.leicht[0].score === 15 && hs.leicht[9].score === 6);
+check("leicht board keeps the best scores", hs.leicht[0].score === 15 && hs.leicht[9].score === 8);
+check("tied scores are ordered by words descending",
+  hs.leicht[5].score === 10 && hs.leicht[5].words === 25 &&
+  hs.leicht[6].words === 7 && hs.leicht[7].words === undefined);
+
+// 3c. Boss word: after every 15 completed words one appears alone, in red.
+// Type the oldest (lowest) live word every frame batch until the score hits 15.
+press("1");
+check("boss game starts with 5 hearts", els.lives.children.length === 5);
+let guard = 0;
+while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
+  const ws = liveWords();
+  if (ws.length) for (const s of ws[0].children) press(s.textContent);
+  runFrames(6);
+}
+check("15 completed words trigger the boss", parseInt(els.score.textContent || "0", 10) === 15);
+check("solved counter tracks completed words", String(els.solved.textContent) === "15");
+check("boss word is the only word on screen", liveWords().length === 1);
+const bossEl = liveWords()[0];
+check("boss word carries the boss class (red)", bossEl && bossEl.classList.contains("boss"));
+const bossText = bossEl ? bossEl.children.map((s) => s.textContent).join("") : "";
+check("boss word has at least 10 letters", bossText.length >= 10);
+runFrames(200); // 10 s of game time
+check("no normal words spawn while the boss is on screen", liveWords().length === 1);
+
+// Beat the boss: it scores BOSS_POINTS (5), fireworks burst, and the next 15
+// words fall faster.
+for (const s of bossEl.children) press(s.textContent);
+check("boss completion scores 5 points", parseInt(els.score.textContent, 10) === 20);
+check("solved counter counts the boss word too", String(els.solved.textContent) === "16");
+const popups = els.field.children.filter((el) => el.classList.contains("points-popup"));
+check("'+5' popup appears when the boss word is cleared", popups.length === 1 && popups[0].textContent === "+5");
+check("boss word marked done", bossEl.classList.contains("done"));
+const sparks = els.field.children.filter((el) => el.classList.contains("spark"));
+check("fireworks appear when the boss word disappears", sparks.length >= 30);
+
+// Speed boost: measure the fall speed of the first post-boss word over 5 s of
+// game time. With the x1.5 boost it must be ~48 px/s (leicht, score 20),
+// without it 32 px/s — clearly separated.
+runFrames(100);
+const wsAfterBoss = liveWords();
+check("words spawn again after the boss", wsAfterBoss.length >= 1);
+const y1 = transformY(wsAfterBoss[0].style.transform);
+runFrames(100);
+const wsAfterBoss2 = liveWords();
+const y2 = transformY(wsAfterBoss2[0].style.transform);
+const fallSpeed = (y2 - y1) / 5; // 200 frames x 50 ms = 5 s
+check("fall speed is boosted after the boss (~48 px/s)", fallSpeed > 44 && fallSpeed < 52);
+
+// Let the boosted game run until game over so the following sections can
+// restart from the game-over screen.
+runFrames(3000);
+check("post-boss game reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
+hs = JSON.parse(store.get("typewriter-highscores"));
+check("highscore entry records the solved-words count", hs.leicht[0].score === 20 && hs.leicht[0].words === 16);
+check("game-over table has a Wörter column", els.overlay.innerHTML.includes("Wörter"));
 
 // 4. Game-over screen: "3" restarts as schwer with 2 hearts.
 press("3");
 check("key 3 restarts as schwer: 2 hearts", rafCb !== null && els.lives.children.length === 2);
+check("solved counter resets on restart", String(els.solved.textContent) === "0");
 runFrames(2500);
 check("schwer reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
 hs = JSON.parse(store.get("typewriter-highscores"));

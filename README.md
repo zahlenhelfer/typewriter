@@ -21,7 +21,9 @@ Or double-click the file, or drag it into a browser window. No server required.
 
 A headless smoke test (`test/smoke.js`) loads the game script with a stubbed
 DOM and simulates keypresses: starting via 1/2/3, hearts per difficulty,
-game over, restart paths, and the highscore boards. Run it after every change:
+game over, restart paths, the highscore boards (cap, sort, words tie-breaker),
+and the boss-word loop (exclusive spawn, fireworks, "+5" popup, speed boost).
+Run it after every change:
 
 ```sh
 node test/smoke.js
@@ -56,21 +58,33 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
   intentional German typing practice).
 - Umlauts (ä ö ü ß) are matched exactly; the word list assumes a **German
   keyboard layout**.
-- The word you are typing glows blue and is zoomed in (`TARGET_SCALE`); the
+- The word you are typing glows gold and is zoomed in (`TARGET_SCALE`); the
   next required letter is underlined.
 - Wrong key = the word shakes, no letter is consumed.
 - Complete a word → +1 score, ping sound, next word spawns faster.
+- **Boss word:** every 15 completed words a boss word appears — a long word
+  (≥ 10 letters) from a separate list, shown in red, and it appears
+  **exclusively**: all other words on screen disappear and normal spawning
+  pauses while it falls. Beat it → firework finale, a floating "+5" popup,
+  and a short "tataaa" fanfare, **+5 score**, and the next 15 words fall
+  with a **1.5× speed boost**. Let it reach the floor and you lose a life
+  like any other word (the boss cycle then starts over).
 - A word reaching the bottom → lose one life (leicht: 5 hearts, normal: 3,
   schwer: 2). 0 lives = game over.
-- The header shows score (left), lives (center), and WPM (right).
+- The header shows score and the solved-words counter (left — the counter
+  counts every completed word, boss words included, while the score gives a
+  boss word 5 points), lives (center), and WPM (right).
 
 ## Highscores
 
 After every game over, the game-over screen shows the best 10 rounds for the
-difficulty just played (rank, points, date). Boards are kept **per difficulty**
-(leicht/normal/schwer) and persisted in the browser's `localStorage` under the
-key `typewriter-highscores` — they survive reloads but are per-browser, per-device.
-Clearing that key (or the site data) resets the boards.
+difficulty just played (rank, points, solved words, date). Boards are kept
+**per difficulty** (leicht/normal/schwer) and persisted in the browser's
+`localStorage` under the key `typewriter-highscores` — they survive reloads
+but are per-browser, per-device. Clearing that key (or the site data) resets
+the boards. Entries recorded before the words column existed show "–" in that
+column, and rounds with equal points are ranked by solved words (more words
+first).
 
 ## Tuning guide
 
@@ -103,14 +117,34 @@ The `WORDS` array (right above the constants) holds ~130 common basic German
 words. Add, remove, or replace freely — one string per word, commas between.
 Capitalization matters for matching, so keep German nouns capitalized.
 
+### Boss words
+
+The `BOSS_WORDS` array holds the boss words — keep every entry **≥ 10
+letters** (the smoke test enforces this for the word that appears). Tunables
+next to it:
+
+- `BOSS_EVERY` — completed words between boss appearances (default 15).
+- `BOSS_SPEED_MULT` — fall-speed multiplier for the boosted phase (default 1.5).
+- `BOSS_BOOST_WORDS` — how many words fall with the boosted speed after a boss
+  (default 15).
+- `BOSS_POINTS` — score awarded for beating a boss word (default 5).
+
+Boss words ignore the difficulty's `minLen`/`maxLen` filter — they are their
+own pool. The firework finale is `fireworkBurst()` (three staggered bursts of
+30 DOM sparks each, widening with every shell; pure CSS keyframe animation, no
+canvas needed).
+
 ### Sounds
 
-Two functions near the top of the script, synthesized with the Web Audio API
+Three functions near the top of the script, synthesized with the Web Audio API
 (no audio files):
 
 - `typeSound()` — short square-wave blip on each correct letter (slight random
   pitch variation). Change `freq`, `dur`, `type`, `vol` args in `blip(...)`.
 - `pingSound()` — two-tone sine ping when a word is completed.
+- `fanfareSound()` — the short "tataaa" victory jingle (four rising
+  square-wave notes, top note held) when a boss word is defeated. Uses
+  `blipAt(...)`, the delay-aware variant of `blip(...)`.
 
 To use real audio files instead, replace these functions with `Audio` elements.
 
@@ -123,9 +157,14 @@ draws `difficulty.lives` hearts — change the preset values to tune.
 ### Look & feel
 
 All styling is in the `<style>` block in `<head>`: colors, fonts, word size,
-the red danger-zone gradient (`#field::after`), shake/vanish animations.
+the red danger-zone gradient (`#field::after`), shake/vanish animations, the
+boss word's red styling, the firework sparks and the "+5" popup.
 The word you are typing is zoomed in via the `TARGET_SCALE` constant (JS,
 default 1.35) — it applies on every difficulty.
+
+Gotcha: the floating "+5" popup lives in two places that must stay in sync —
+the `.points-popup` CSS animation (1.8 s) and the removal timeout in
+`pointsPopup()` (JS).
 
 Colors are CSS variables following the Christliche Schule Nordheide palette:
 `:root` holds the cream/parchment light theme (the default), `html.dark` the
@@ -144,6 +183,11 @@ system setting (`prefers-color-scheme`), light otherwise.
 - **Targeting:** the first letter typed locks onto the *lowest* matching word
   (`.target` class). When it's completed or hits the bottom, targeting clears
   and the next matching letter starts a new word.
+- **Boss word:** `completeWord()` counts completed normal words; every
+  `BOSS_EVERY` of them it calls `spawnBoss()`, which clears the field and sets
+  `bossActive` (normal spawning pauses in `tick()`). Beating it sets
+  `bossBoostWords` — while that counter is above 0, `currentSpeed()` applies
+  the `BOSS_SPEED_MULT` multiplier and every completed word decrements it.
 - **WPM** = (correct letters ÷ 5) ÷ elapsed minutes, the standard typing-test
   formula, refreshed 4×/sec.
 - **State machine:** `idle → playing → over`, driven by the overlay.

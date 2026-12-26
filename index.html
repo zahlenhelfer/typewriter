@@ -108,6 +108,47 @@
     to { opacity: 0; transform: scale(1.15); }
   }
 
+  /* boss word: every BOSS_EVERY words one appears alone, in red */
+  .word.boss {
+    color: rgb(var(--danger-rgb));
+    font-size: 36px;
+    text-shadow: 0 0 16px rgba(var(--danger-rgb), .6);
+  }
+  .word.boss.target { color: rgb(var(--danger-rgb)); text-shadow: 0 0 20px rgba(var(--danger-rgb), .8); }
+
+  /* firework sparks when a boss word is defeated */
+  .spark {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: spark-fly .7s ease-out forwards;
+  }
+  @keyframes spark-fly {
+    from { opacity: 1; transform: translate(0, 0) scale(1); }
+    to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); }
+  }
+
+  /* floating "+5" popup when a boss word is defeated */
+  .points-popup {
+    position: absolute;
+    color: rgb(var(--danger-rgb));
+    font-size: 28px;
+    font-weight: bold;
+    text-shadow: 0 0 10px rgba(var(--danger-rgb), .6);
+    pointer-events: none;
+    animation: popup-rise 1.8s ease-out forwards;
+  }
+  /* pop in with an overshoot, hold readable, then rise away and fade */
+  @keyframes popup-rise {
+    0% { opacity: 0; transform: translate(-50%, 12px) scale(.4); }
+    15% { opacity: 1; transform: translate(-50%, 0) scale(1.18); }
+    28% { transform: translate(-50%, 0) scale(1); }
+    65% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -70px) scale(1); }
+  }
+
   footer {
     padding: 8px 20px;
     border-top: 1px solid var(--line);
@@ -162,7 +203,7 @@
 <body>
 <div id="app">
   <header>
-    <div>Punkte: <b id="score">0</b></div>
+    <div>Punkte: <b id="score">0</b> &middot; Wörter: <b id="solved">0</b></div>
     <div id="lives"></div>
     <div>Wörter/Min: <b id="wpm">0</b></div>
   </header>
@@ -174,6 +215,8 @@
   <h1>TYPEWRITER</h1>
   <p>Wörter fallen von oben herab, wie beim Tetris.<br>
      Tippe sie auf der Tastatur &mdash; jeder richtige Buchstabe verschwindet.</p>
+  <p>Alle 15 Wörter erscheint ein <b>Bosswort</b>: lang, rot und allein am
+     Bildschirm. Schaffe es, damit die nächsten 15 Wörter schneller fallen.</p>
   <p class="score">Taste <b>1</b>/<b>2</b>/<b>3</b> startet das Spiel (leicht/normal/schwer)</p>
 </div>
 
@@ -210,10 +253,26 @@ const PRESETS = {
 const PRESET_KEYS = { "1": "leicht", "2": "normal", "3": "schwer" };
 let difficulty = PRESETS.normal;
 
+// Boss words: long words (>= 10 letters) that appear alone on the screen every
+// BOSS_EVERY completed words. They are not filtered by the difficulty's
+// minLen/maxLen — the boss word is always one of these.
+const BOSS_WORDS = [
+  "Schmetterling", "Blumenstrauß", "Freundschaft", "Vergangenheit",
+  "Weihnachtsfest", "Lebensfreude", "Schokolade", "Erdbeertorte",
+  "Bildschirm", "Krankenhaus", "Feuerwehrmann", "Abenteurer",
+  "Achtsamkeit", "Zusammenarbeit", "Vergnügungspark", "Nachmittag",
+  "Mittagspause", "Gesundheitskurs", "Sternenhimmel", "Übernachtung"
+];
+const BOSS_EVERY = 15;        // completed words between boss appearances
+const BOSS_SPEED_MULT = 1.5;  // fall-speed multiplier for the words after a boss
+const BOSS_BOOST_WORDS = 15;  // how many words fall with the boosted speed
+const BOSS_POINTS = 5;         // score awarded for beating a boss word
+
 const TARGET_SCALE = 1.35;    // zoom factor for the word being typed
 
 const field = document.getElementById("field");
 const scoreEl = document.getElementById("score");
+const solvedEl = document.getElementById("solved");
 const livesEl = document.getElementById("lives");
 const wpmEl = document.getElementById("wpm");
 const overlay = document.getElementById("overlay");
@@ -258,8 +317,10 @@ function loadHighscores() {
 function recordHighscore() {
   const all = loadHighscores();
   const list = Array.isArray(all[difficulty.name]) ? all[difficulty.name] : [];
-  list.push({ score: score, date: new Date().toLocaleDateString("de-DE") });
-  list.sort((a, b) => b.score - a.score);
+  list.push({ score: score, words: wordsSolved, date: new Date().toLocaleDateString("de-DE") });
+  // Primary: points. Tie-breaker: solved words (more is better); entries from
+  // before the words column existed count as 0 words.
+  list.sort((a, b) => b.score - a.score || (b.words || 0) - (a.words || 0));
   all[difficulty.name] = list.slice(0, HS_MAX);
   try { localStorage.setItem(HS_KEY, JSON.stringify(all)); } catch (e) {}
   return all[difficulty.name];
@@ -274,9 +335,9 @@ function ensureAudio() {
   }
   if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
 }
-function blip(freq, dur, type, vol) {
+function blipAt(freq, dur, type, vol, delay) {
   if (!audioCtx) return;
-  const t = audioCtx.currentTime;
+  const t = audioCtx.currentTime + delay;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
   osc.type = type;
@@ -287,8 +348,17 @@ function blip(freq, dur, type, vol) {
   osc.start(t);
   osc.stop(t + dur + 0.02);
 }
+function blip(freq, dur, type, vol) { blipAt(freq, dur, type, vol, 0); }
 function typeSound() { blip(480 + Math.random() * 120, 0.06, "square", 0.06); }
 function pingSound() { blip(1046, 0.35, "sine", 0.15); blip(1568, 0.5, "sine", 0.07); }
+// Small "tataaa" victory jingle when a boss word is defeated: three short
+// rising notes, then the top note held long.
+function fanfareSound() {
+  blipAt(523.25, 0.09, "square", 0.12, 0.00); // C5  ta
+  blipAt(659.25, 0.09, "square", 0.12, 0.11); // E5  ta
+  blipAt(783.99, 0.09, "square", 0.12, 0.22); // G5  ta
+  blipAt(1046.5, 0.60, "square", 0.14, 0.33); // C6  aaa
+}
 
 // --- WPM ---
 let correctChars = 0;
@@ -298,9 +368,10 @@ function updateWpm() {
   wpmEl.textContent = mins > 0 ? Math.round((correctChars / 5) / mins) : 0;
 }
 
-let words = [];        // { text, el, spans, typed, y, dead }
+let words = [];        // { text, el, spans, typed, y, dead, isBoss }
 let target = null;     // word currently being typed
 let score = 0;
+let wordsSolved = 0;   // completed words (incl. boss words), independent of score
 let lives = difficulty.lives;
 let spawnInterval = difficulty.startSpawnMs;
 let spawnAcc = 0;
@@ -308,6 +379,9 @@ let wpmAcc = 0;
 let lastTime = 0;
 let rafId = null;
 let state = "idle";    // idle | playing | over
+let wordsSinceBoss = 0;    // completed words until the next boss appears
+let bossActive = false;     // true while the boss word is on screen
+let bossBoostWords = 0;     // words still falling with the post-boss speed boost
 
 function pickWord() {
   const pool = WORDS.filter(w => w.length >= difficulty.minLen && w.length <= difficulty.maxLen);
@@ -319,11 +393,15 @@ function pickWord() {
   return w;
 }
 
-function spawnWord() {
-  if (words.filter(w => !w.dead).length >= difficulty.maxWords) return;
-  const text = pickWord();
+function pickBossWord() {
+  return BOSS_WORDS[Math.floor(Math.random() * BOSS_WORDS.length)];
+}
+
+function spawnWord(isBoss) {
+  if (!isBoss && words.filter(w => !w.dead).length >= difficulty.maxWords) return;
+  const text = isBoss ? pickBossWord() : pickWord();
   const el = document.createElement("div");
-  el.className = "word";
+  el.className = isBoss ? "word boss" : "word";
   el.style.left = (4 + Math.random() * 78) + "%";
   const spans = [];
   for (const ch of text) {
@@ -333,9 +411,19 @@ function spawnWord() {
     spans.push(s);
   }
   field.appendChild(el);
-  const w = { text, el, spans, typed: 0, y: -34, dead: false };
+  const w = { text, el, spans, typed: 0, y: -34, dead: false, isBoss: !!isBoss };
   words.push(w);
   markNext(w);
+}
+
+// The boss word appears exclusively: everything else on screen disappears and
+// normal spawning pauses until the boss is beaten (or reaches the floor).
+function spawnBoss() {
+  bossActive = true;
+  for (const w of words) { w.dead = true; w.el.remove(); }
+  words = [];
+  target = null;
+  spawnWord(true);
 }
 
 function markNext(w) {
@@ -374,9 +462,27 @@ function completeWord(w) {
   words = words.filter(x => x !== w);
   if (target === w) target = null;
   pingSound();
-  score++;
+  score += w.isBoss ? BOSS_POINTS : 1;
   scoreEl.textContent = score;
+  wordsSolved++;
+  solvedEl.textContent = wordsSolved;
   spawnInterval = Math.max(difficulty.minSpawnMs, difficulty.startSpawnMs - score * 60);
+  if (w.isBoss) {
+    // Boss beaten: firework finale, "+5" popup, "tataaa" fanfare — and the
+    // next BOSS_BOOST_WORDS words fall faster.
+    bossActive = false;
+    bossBoostWords = BOSS_BOOST_WORDS;
+    fanfareSound();
+    fireworkBurst(w);
+    pointsPopup(w);
+  } else {
+    if (bossBoostWords > 0) bossBoostWords--;
+    wordsSinceBoss++;
+    if (wordsSinceBoss >= BOSS_EVERY) {
+      wordsSinceBoss = 0;
+      spawnBoss();
+    }
+  }
 }
 
 function loseLife(w) {
@@ -385,6 +491,10 @@ function loseLife(w) {
   setTimeout(() => w.el.remove(), 300);
   words = words.filter(x => x !== w);
   if (target === w) target = null;
+  if (w.isBoss) {
+    // The boss reached the floor: no fireworks, no boost — the cycle starts over.
+    bossActive = false;
+  }
   lives--;
   renderLives();
   if (lives <= 0) gameOver();
@@ -395,6 +505,45 @@ function flashError(w) {
   el.classList.remove("shake");
   void el.offsetWidth; // restart animation
   el.classList.add("shake");
+}
+
+// Floating "+5" popup at the defeated boss word's position. Removal timeout
+// must match the popup-rise CSS animation duration (1.8 s).
+function pointsPopup(w) {
+  const el = document.createElement("div");
+  el.className = "points-popup";
+  el.textContent = "+" + BOSS_POINTS;
+  el.style.left = ((w.el.offsetLeft || 0) + (w.el.offsetWidth || 0) / 2) + "px";
+  el.style.top = w.y + "px";
+  field.appendChild(el);
+  setTimeout(() => el.remove(), 1900);
+}
+
+// Firework finale when a boss word is defeated: three staggered bursts that
+// spread wider with each shell. The first burst is synchronous so it also
+// shows up in the headless smoke test.
+function fireworkBurst(w) {
+  const x = (w.el.offsetLeft || 0) + (w.el.offsetWidth || 0) / 2;
+  const y = w.y;
+  const colors = ["#dab060", "#f75d59", "#ffd700", "#ff9d42", "#ff6b5e"];
+  const burst = (count, spread, offset) => {
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement("span");
+      s.className = "spark";
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const dist = spread * (0.5 + Math.random());
+      s.style.left = x + "px";
+      s.style.top = y + "px";
+      s.style.background = colors[(i + offset) % colors.length];
+      s.style.setProperty("--dx", (Math.cos(angle) * dist).toFixed(1) + "px");
+      s.style.setProperty("--dy", (Math.sin(angle) * dist).toFixed(1) + "px");
+      field.appendChild(s);
+      setTimeout(() => s.remove(), 800);
+    }
+  };
+  burst(30, 90, 0);
+  setTimeout(() => burst(30, 130, 1), 150);
+  setTimeout(() => burst(30, 170, 2), 300);
 }
 
 function renderLives() {
@@ -408,7 +557,9 @@ function renderLives() {
 }
 
 function currentSpeed() {
-  return Math.min(difficulty.baseSpeed + score * difficulty.speedPerPoint, difficulty.maxSpeed);
+  const speed = Math.min(difficulty.baseSpeed + score * difficulty.speedPerPoint, difficulty.maxSpeed);
+  // After a boss is beaten, the next BOSS_BOOST_WORDS words fall faster.
+  return bossBoostWords > 0 ? speed * BOSS_SPEED_MULT : speed;
 }
 
 function tick(now) {
@@ -416,10 +567,12 @@ function tick(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
 
-  spawnAcc += dt * 1000;
-  if (spawnAcc >= spawnInterval) {
-    spawnAcc = 0;
-    spawnWord();
+  if (!bossActive) {
+    spawnAcc += dt * 1000;
+    if (spawnAcc >= spawnInterval) {
+      spawnAcc = 0;
+      spawnWord();
+    }
   }
 
   wpmAcc += dt;
@@ -450,7 +603,12 @@ function startGame() {
   wpmEl.textContent = "0";
   spawnInterval = difficulty.startSpawnMs;
   spawnAcc = difficulty.startSpawnMs; // spawn one word immediately
+  wordsSinceBoss = 0;
+  bossActive = false;
+  bossBoostWords = 0;
+  wordsSolved = 0;
   scoreEl.textContent = "0";
+  solvedEl.textContent = "0";
   renderLives();
   overlay.classList.add("hidden");
   state = "playing";
@@ -462,13 +620,13 @@ function gameOver() {
   state = "over";
   cancelAnimationFrame(rafId);
   const rows = recordHighscore().map((entry, i) =>
-    "<tr><td>" + (i + 1) + ".</td><td>" + entry.score + "</td><td>" + entry.date + "</td></tr>"
+    "<tr><td>" + (i + 1) + ".</td><td>" + entry.score + "</td><td>" + (entry.words != null ? entry.words : "&ndash;") + "</td><td>" + entry.date + "</td></tr>"
   ).join("");
   overlay.innerHTML =
     "<h1>SPIEL VORBEI</h1>" +
     '<p class="score">Punkte: ' + score + "</p>" +
     "<p>Highscore<br>Schwierigkeit: <b>" + difficulty.name + "</b></p>" +
-    '<table class="highscores"><thead><tr><th>#</th><th>Punkte</th><th>Datum</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+    '<table class="highscores"><thead><tr><th>#</th><th>Punkte</th><th>Wörter</th><th>Datum</th></tr></thead><tbody>' + rows + "</tbody></table>" +
     "<p>Drücke Enter für eine neue Runde &mdash; Schwierigkeit: <b>" + difficulty.name + "</b></p>" +
     "<p>Taste 1 = leicht &middot; 2 = normal &middot; 3 = schwer</p>";
   overlay.classList.remove("hidden");
