@@ -22,7 +22,8 @@ Or double-click the file, or drag it into a browser window. No server required.
 A headless smoke test (`test/smoke.js`) loads the game script with a stubbed
 DOM and simulates keypresses: starting via 1/2/3, hearts per difficulty,
 game over, restart paths, the highscore boards (cap, sort, words tie-breaker),
-and the boss-word loop (exclusive spawn, fireworks, "+5" popup, speed boost).
+the boss-word loop (exclusive spawn, fireworks, "+5" popup, speed boost,
+2-heart floor penalty), and the B-toggle for boss words.
 Run it after every change:
 
 ```sh
@@ -67,10 +68,15 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
   **exclusively**: all other words on screen disappear and normal spawning
   pauses while it falls. Beat it → firework finale, a floating "+5" popup,
   and a short "tataaa" fanfare, **+5 score**, and the next 15 words fall
-  with a **1.5× speed boost**. Let it reach the floor and you lose a life
-  like any other word (the boss cycle then starts over).
+  with a **1.5× speed boost**. Let it reach the floor and you lose **two
+  hearts** (`BOSS_LIFE_LOSS`, double the penalty of a normal word); the boss
+  cycle then starts over.
+- Press **B** on the start or game-over screen to toggle boss words on/off
+  for the next round (the menu shows the current state: AN/AUS). Boss words
+  are on by default; the setting resets to on with each page load.
 - A word reaching the bottom → lose one life (leicht: 5 hearts, normal: 3,
-  schwer: 2). 0 lives = game over.
+  schwer: 2). 0 lives = game over. Hearts render at twice the header font
+  size (`#lives span { font-size: 2em }`).
 - The header shows score and the solved-words counter (left — the counter
   counts every completed word, boss words included, while the score gives a
   boss word 5 points), lives (center), and WPM (right).
@@ -128,6 +134,13 @@ next to it:
 - `BOSS_BOOST_WORDS` — how many words fall with the boosted speed after a boss
   (default 15).
 - `BOSS_POINTS` — score awarded for beating a boss word (default 5).
+- `BOSS_LIFE_LOSS` — hearts lost when a boss word reaches the floor (default
+  2, i.e. double the penalty of a normal word).
+
+Boss words can also be switched off at runtime: pressing **B** on the start
+or game-over screen toggles `bossEnabled` (the menu shows AN/AUS). The flag
+is checked where `spawnBoss()` would be called, so a disabled setting simply
+skips boss appearances; it resets to on with each page load.
 
 Boss words ignore the difficulty's `minLen`/`maxLen` filter — they are their
 own pool. The firework finale is `fireworkBurst()` (three staggered bursts of
