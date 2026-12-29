@@ -51,7 +51,7 @@
     font-size: 18px;
   }
 
-  #lives span { transition: opacity .3s; }
+  #lives span { transition: opacity .3s; font-size: 2em; }
   #lives span.lost { opacity: .15; }
 
   #field {
@@ -217,6 +217,7 @@
      Tippe sie auf der Tastatur &mdash; jeder richtige Buchstabe verschwindet.</p>
   <p>Alle 15 Wörter erscheint ein <b>Bosswort</b>: lang, rot und allein am
      Bildschirm. Schaffe es, damit die nächsten 15 Wörter schneller fallen.</p>
+  <p>Bossworte: <b id="boss-state">AN</b> &middot; Taste <b>B</b> schaltet sie ab oder an</p>
   <p class="score">Taste <b>1</b>/<b>2</b>/<b>3</b> startet das Spiel (leicht/normal/schwer)</p>
 </div>
 
@@ -267,6 +268,7 @@ const BOSS_EVERY = 15;        // completed words between boss appearances
 const BOSS_SPEED_MULT = 1.5;  // fall-speed multiplier for the words after a boss
 const BOSS_BOOST_WORDS = 15;  // how many words fall with the boosted speed
 const BOSS_POINTS = 5;         // score awarded for beating a boss word
+const BOSS_LIFE_LOSS = 2;      // hearts lost when a boss word reaches the floor
 
 const TARGET_SCALE = 1.35;    // zoom factor for the word being typed
 
@@ -382,6 +384,7 @@ let state = "idle";    // idle | playing | over
 let wordsSinceBoss = 0;    // completed words until the next boss appears
 let bossActive = false;     // true while the boss word is on screen
 let bossBoostWords = 0;     // words still falling with the post-boss speed boost
+let bossEnabled = true;     // boss words on/off; toggled with B in the menu
 
 function pickWord() {
   const pool = WORDS.filter(w => w.length >= difficulty.minLen && w.length <= difficulty.maxLen);
@@ -478,7 +481,7 @@ function completeWord(w) {
   } else {
     if (bossBoostWords > 0) bossBoostWords--;
     wordsSinceBoss++;
-    if (wordsSinceBoss >= BOSS_EVERY) {
+    if (bossEnabled && wordsSinceBoss >= BOSS_EVERY) {
       wordsSinceBoss = 0;
       spawnBoss();
     }
@@ -495,7 +498,8 @@ function loseLife(w) {
     // The boss reached the floor: no fireworks, no boost — the cycle starts over.
     bossActive = false;
   }
-  lives--;
+  // A boss word that reaches the floor hurts twice as much as a normal word.
+  lives -= w.isBoss ? BOSS_LIFE_LOSS : 1;
   renderLives();
   if (lives <= 0) gameOver();
 }
@@ -628,7 +632,8 @@ function gameOver() {
     "<p>Highscore<br>Schwierigkeit: <b>" + difficulty.name + "</b></p>" +
     '<table class="highscores"><thead><tr><th>#</th><th>Punkte</th><th>Wörter</th><th>Datum</th></tr></thead><tbody>' + rows + "</tbody></table>" +
     "<p>Drücke Enter für eine neue Runde &mdash; Schwierigkeit: <b>" + difficulty.name + "</b></p>" +
-    "<p>Taste 1 = leicht &middot; 2 = normal &middot; 3 = schwer</p>";
+    "<p>Taste 1 = leicht &middot; 2 = normal &middot; 3 = schwer</p>" +
+    "<p>Bossworte: <b id=\"boss-state\">" + (bossEnabled ? "AN" : "AUS") + "</b> &middot; Taste <b>B</b> schaltet sie ab oder an</p>";
   overlay.classList.remove("hidden");
 }
 
@@ -638,6 +643,13 @@ window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
 
   if (state !== "playing") {
+    if (e.key === "b" || e.key === "B") {
+      // Menu toggle: boss words on/off for the next round.
+      bossEnabled = !bossEnabled;
+      const el = document.getElementById("boss-state");
+      if (el) el.textContent = bossEnabled ? "AN" : "AUS";
+      return;
+    }
     const preset = PRESET_KEYS[e.key];
     if (preset) {
       difficulty = PRESETS[preset];

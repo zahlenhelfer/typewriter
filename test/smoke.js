@@ -209,5 +209,55 @@ check("normal board tracked separately", Array.isArray(hs.normal) && hs.normal.l
 press("Enter");
 check("Enter restarts from game-over screen", rafCb !== null && els.lives.children.length === 3);
 
+// 6. A boss word that reaches the floor costs BOSS_LIFE_LOSS (2) hearts —
+//    double the penalty of a normal word. Spawn a boss, then let it fall
+//    untyped and count the hearts lost.
+runFrames(2500); // end the running normal game from section 5
+check("boss-floor game reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
+press("1"); // fresh leicht game
+check("boss-floor game starts with 5 hearts", els.lives.children.length === 5);
+guard = 0;
+while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
+  const ws = liveWords();
+  if (ws.length) for (const s of ws[0].children) press(s.textContent);
+  runFrames(6);
+}
+check("boss-floor game spawns the boss", liveWords().some((el) => el.classList.contains("boss")));
+const lostHearts = () => els.lives.children.filter((el) => el.classList.contains("lost")).length;
+const lostBefore = lostHearts();
+guard = 0;
+while (lostHearts() - lostBefore < 2 && guard++ < 400) runFrames(5);
+check("boss word reaching the floor costs 2 hearts", lostHearts() - lostBefore === 2);
+check("game continues after the boss floor penalty", els.overlay.classList.contains("hidden"));
+
+// 7. B toggles boss words on/off in the menu; the setting applies to the
+//    next round.
+runFrames(4000); // let the leicht game run to game over
+check("toggle test reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
+press("b");
+check("B toggles boss words off (label AUS)", els["boss-state"].textContent === "AUS");
+press("1"); // new leicht round with boss words disabled
+let sawBoss = false;
+guard = 0;
+while (parseInt(els.score.textContent || "0", 10) < 16 && guard++ < 3000) {
+  const ws = liveWords();
+  if (ws.some((el) => el.classList.contains("boss"))) sawBoss = true;
+  if (ws.length) for (const s of ws[0].children) press(s.textContent);
+  runFrames(6);
+}
+check("no boss word appears while boss words are off", !sawBoss);
+check("words keep scoring with boss words off", parseInt(els.score.textContent || "0", 10) >= 16);
+runFrames(4000); // game over again
+press("b");
+check("B toggles boss words back on (label AN)", els["boss-state"].textContent === "AN");
+press("1");
+guard = 0;
+while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
+  const ws = liveWords();
+  if (ws.length) for (const s of ws[0].children) press(s.textContent);
+  runFrames(6);
+}
+check("boss word appears again after toggling on", liveWords().some((el) => el.classList.contains("boss")));
+
 console.log(failures === 0 ? "\nALL CHECKS PASSED" : "\n" + failures + " CHECK(S) FAILED");
 process.exit(failures ? 1 : 0);
