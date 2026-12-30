@@ -51,7 +51,8 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
 
 ## How to play
 
-- Press any key to start (default difficulty: **normal**).
+- Press **Enter** to start (default difficulty: **normal**); Shift, Caps Lock
+  and other keys don't start the game.
 - Press **1**, **2** or **3** on the start or game-over screen to pick
   **leicht**, **normal** or **schwer** — the game starts immediately.
 - Words fall slowly; type them **in order, exactly as shown** (matching is

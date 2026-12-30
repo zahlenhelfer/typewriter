@@ -109,7 +109,18 @@ check("script loads without error", !loadErr);
 if (loadErr) { console.error(loadErr); process.exit(1); }
 check("keydown handler registered", typeof handlers.keydown === "function");
 
-// 2. Main screen: "1" starts leicht with 5 hearts.
+// 2. Main screen: only Enter or 1/2/3 start the game — Shift, Caps Lock and
+//    stray letters must not. Enter starts with the default difficulty.
+press("Shift");
+press("CapsLock");
+press("q");
+check("Shift/CapsLock/stray letters don't start the game", rafCb === null);
+press("Enter");
+check("Enter starts the game from the menu (normal: 3 hearts)", rafCb !== null && els.lives.children.length === 3);
+runFrames(2500); // let the unattended normal game run out
+check("menu-started game reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
+
+// 2b. "1" starts leicht with 5 hearts.
 press("1");
 check("key 1 starts the game", rafCb !== null);
 check("leicht: 5 hearts", els.lives.children.length === 5);
@@ -205,7 +216,8 @@ check("key 2 restarts as normal: 3 hearts", rafCb !== null && els.lives.children
 runFrames(2500);
 check("normal reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
 hs = JSON.parse(store.get("typewriter-highscores"));
-check("normal board tracked separately", Array.isArray(hs.normal) && hs.normal.length === 1);
+// Two normal rounds by now: the menu-start test in section 2 plus this one.
+check("normal board tracked separately", Array.isArray(hs.normal) && hs.normal.length === 2);
 press("Enter");
 check("Enter restarts from game-over screen", rafCb !== null && els.lives.children.length === 3);
 

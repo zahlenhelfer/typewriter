@@ -656,8 +656,9 @@ window.addEventListener("keydown", (e) => {
       startGame();
       return;
     }
-    if (state === "over" && e.key !== "Enter") return;
-    startGame();
+    // Only Enter or the 1/2/3 presets start a round — Shift, Caps Lock and
+    // stray letters must not.
+    if (e.key === "Enter") startGame();
     return;
   }
 
