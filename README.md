@@ -22,9 +22,9 @@ Or double-click the file, or drag it into a browser window. No server required.
 A headless smoke test (`test/smoke.js`) loads the game script with a stubbed
 DOM and simulates keypresses: menu start rules (Enter/1/2/3 only), hearts per
 difficulty, the blinking last heart, game over, restart paths, the highscore
-boards (cap, sort, words tie-breaker), the boss-word loop (exclusive spawn,
-fireworks, "+5" popup, speed boost, 2-heart floor penalty), and the
-b-toggle for boss words.
+boards (cap, sort, words tie-breaker), the boss-word loop (entrance countdown,
+exclusive spawn, destroy sparks, fireworks, "+5" popup, speed boost, 2-heart
+floor penalty), and the b-toggle for boss words.
 Run it after every change:
 
 ```sh
@@ -66,9 +66,10 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
 - Wrong key = the word shakes, no letter is consumed.
 - Complete a word → +1 score, ping sound, next word spawns faster.
 - **Boss word:** every 15 completed words a boss word appears — a long word
-  (≥ 10 letters) from a separate list, shown in red, and it appears
-  **exclusively**: all other words on screen disappear and normal spawning
-  pauses while it falls. Beat it → firework finale, a floating "+5" popup,
+  (≥ 10 letters) from a separate list, shown in red. Before it enters, a
+  **"Bosswort erscheint" 3-2-1 countdown** warns you; when it enters, all
+  other words on screen are destroyed in a spark burst (with a low alarm
+  sound) and normal spawning pauses while it falls. Beat it → firework finale, a floating "+5" popup,
   and a short "tataaa" fanfare, **+5 score**, and the next 15 words fall
   with a **1.5× speed boost**. Let it reach the floor and you lose **two
   hearts** (`BOSS_LIFE_LOSS`, double the penalty of a normal word); the boss
@@ -77,7 +78,8 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
   for the next round (the menu shows the current state: AN/AUS). Boss words
   are on by default; the setting resets to on with each page load.
 - A word reaching the bottom → lose one life (leicht: 5 hearts, normal: 3,
-  schwer: 2). 0 lives = game over. Hearts render in the theme's danger red
+  schwer: 2) with a low thud sound; the lost heart pops and shakes as it
+  dims. 0 lives = game over. Hearts render in the theme's danger red
   (`rgb(var(--danger-rgb))` — red in both themes) at twice the header font
   size; the last remaining heart blinks.
 - The header shows score and the solved-words counter (left — the counter
@@ -139,10 +141,12 @@ next to it:
 - `BOSS_POINTS` — score awarded for beating a boss word (default 5).
 - `BOSS_LIFE_LOSS` — hearts lost when a boss word reaches the floor (default
   2, i.e. double the penalty of a normal word).
+- `BOSS_COUNTDOWN_MS` — length of the 3-2-1 warning countdown before a boss
+  word enters (default 3000, i.e. one second per number).
 
 Boss words can also be switched off at runtime: pressing **b** on the start
 or game-over screen toggles `bossEnabled` (the menu shows AN/AUS). The flag
-is checked where `spawnBoss()` would be called, so a disabled setting simply
+is checked where a boss appearance is triggered, so a disabled setting simply
 skips boss appearances; it resets to on with each page load.
 
 Boss words ignore the difficulty's `minLen`/`maxLen` filter — they are their

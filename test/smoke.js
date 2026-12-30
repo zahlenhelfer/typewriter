@@ -2,7 +2,8 @@
 // Stubs just enough DOM to load the game script and simulate keypresses:
 // menu start rules (Enter/1/2/3 only), hearts per difficulty, the blinking
 // last heart, game over, restart paths, the highscore boards, and the
-// boss-word loop (exclusive spawn, fireworks, post-boss speed boost).
+// boss-word loop (entrance countdown, exclusive spawn, destroy sparks,
+// fireworks, "+5" popup, post-boss speed boost).
 // Usage: node test/smoke.js [path/to/index.html]
 // Requires Node.js, no dependencies.
 const fs = require("fs");
@@ -160,6 +161,10 @@ while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
 }
 check("15 completed words trigger the boss", parseInt(els.score.textContent || "0", 10) === 15);
 check("solved counter tracks completed words", String(els.solved.textContent) === "15");
+check("boss countdown banner shows after the 15th word", els["boss-countdown"].classList.contains("show"));
+check("countdown starts at 3", els["boss-countdown-num"].textContent === "3");
+runFrames(70); // 3.5 s of game time — the 3-2-1 countdown elapses, the boss enters
+check("countdown banner hides when the boss enters", !els["boss-countdown"].classList.contains("show"));
 check("boss word is the only word on screen", liveWords().length === 1);
 const bossEl = liveWords()[0];
 check("boss word carries the boss class (red)", bossEl && bossEl.classList.contains("boss"));
@@ -234,12 +239,14 @@ while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
   if (ws.length) for (const s of ws[0].children) press(s.textContent);
   runFrames(6);
 }
+runFrames(70); // let the 3-2-1 countdown elapse
 check("boss-floor game spawns the boss", liveWords().some((el) => el.classList.contains("boss")));
 const lostHearts = () => els.lives.children.filter((el) => el.classList.contains("lost")).length;
 const lostBefore = lostHearts();
 guard = 0;
 while (lostHearts() - lostBefore < 2 && guard++ < 400) runFrames(5);
 check("boss word reaching the floor costs 2 hearts", lostHearts() - lostBefore === 2);
+check("the two lost hearts animate (just-lost)", els.lives.children.filter((el) => el.classList.contains("just-lost")).length === 2);
 check("game continues after the boss floor penalty", els.overlay.classList.contains("hidden"));
 
 // 7. B toggles boss words on/off in the menu; the setting applies to the
@@ -269,6 +276,7 @@ while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
   if (ws.length) for (const s of ws[0].children) press(s.textContent);
   runFrames(6);
 }
+runFrames(70); // let the 3-2-1 countdown elapse
 check("boss word appears again after toggling on", liveWords().some((el) => el.classList.contains("boss")));
 
 // 8. Hearts: with exactly one heart left it blinks (the red color itself is
