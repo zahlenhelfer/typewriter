@@ -163,7 +163,10 @@ check("15 completed words trigger the boss", parseInt(els.score.textContent || "
 check("solved counter tracks completed words", String(els.solved.textContent) === "15");
 check("boss countdown banner shows after the 15th word", els["boss-countdown"].classList.contains("show"));
 check("countdown starts at 3", els["boss-countdown-num"].textContent === "3");
-runFrames(70); // 3.5 s of game time — the 3-2-1 countdown elapses, the boss enters
+check("field is cleared when the countdown starts", liveWords().length === 0);
+runFrames(40); // 2 s of game time — the countdown is still running
+check("no words spawn or fall during the countdown", liveWords().length === 0);
+runFrames(30); // the countdown elapses (3 s total), the boss enters
 check("countdown banner hides when the boss enters", !els["boss-countdown"].classList.contains("show"));
 check("boss word is the only word on screen", liveWords().length === 1);
 const bossEl = liveWords()[0];

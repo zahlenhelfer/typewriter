@@ -467,9 +467,10 @@ function spawnWord(isBoss) {
   markNext(w);
 }
 
-// The boss word appears exclusively: everything else on screen is destroyed in
-// a spark burst (with a low alarm) and normal spawning pauses until the boss
-// is beaten (or reaches the floor).
+// The boss word appears exclusively. startBossCountdown() already cleared the
+// field (with spark bursts) when the countdown started; the loop below is a
+// defensive no-op. Normal spawning pauses until the boss is beaten (or reaches
+// the floor).
 function spawnBoss() {
   bossActive = true;
   for (const w of words) { destroyBurst(w); w.dead = true; w.el.remove(); }
@@ -480,11 +481,16 @@ function spawnBoss() {
 }
 
 // Boss entrance warning: show "Bosswort erscheint" and count 3-2-1 on the
-// game clock (tick), then let the boss word in via spawnBoss().
+// game clock (tick), then let the boss word in via spawnBoss(). The field is
+// cleared the moment the countdown starts: while it counts, no words fall,
+// spawn or can be typed — the countdown cannot cost hearts.
 function startBossCountdown() {
   bossCountdownEnd = performance.now() + BOSS_COUNTDOWN_MS;
   bossCountdownEl.classList.add("show");
   bossCountdownNumEl.textContent = "3";
+  for (const w of words) { destroyBurst(w); w.dead = true; w.el.remove(); }
+  words = [];
+  target = null;
 }
 
 function endBossCountdown() {
@@ -660,7 +666,7 @@ function tick(now) {
     }
   }
 
-  if (!bossActive) {
+  if (!bossActive && bossCountdownEnd === 0) {
     spawnAcc += dt * 1000;
     if (spawnAcc >= spawnInterval) {
       spawnAcc = 0;
@@ -758,6 +764,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key.length !== 1) return;
   const ch = e.key;
   if (!/^[a-zA-ZäöüÄÖÜß]$/.test(ch)) return;
+  if (bossCountdownEnd > 0) return; // countdown intermission: letters are ignored
   handleLetter(ch);
 });
 

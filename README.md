@@ -67,13 +67,16 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
 - Complete a word → +1 score, ping sound, next word spawns faster.
 - **Boss word:** every 15 completed words a boss word appears — a long word
   (≥ 10 letters) from a separate list, shown in red. Before it enters, a
-  **"Bosswort erscheint" 3-2-1 countdown** warns you; when it enters, all
-  other words on screen are destroyed in a spark burst (with a low alarm
-  sound) and normal spawning pauses while it falls. Beat it → firework finale, a floating "+5" popup,
-  and a short "tataaa" fanfare, **+5 score**, and the next 15 words fall
-  with a **1.5× speed boost**. Let it reach the floor and you lose **two
-  hearts** (`BOSS_LIFE_LOSS`, double the penalty of a normal word); the boss
-  cycle then starts over.
+  **"Bosswort erscheint" 3-2-1 countdown** warns you — the moment the
+  countdown starts, every word on screen bursts into sparks and the field is
+  cleared: while it counts, nothing falls, spawns or can be typed, so no
+  hearts are lost. When the countdown ends, the boss word drops in alone
+  (with a low alarm sound) and normal spawning stays paused until it is
+  beaten or reaches the floor. Beat it → firework finale, a floating "+5"
+  popup, and a short "tataaa" fanfare, **+5 score**, and the next 15 words
+  fall with a **1.5× speed boost**. Let it reach the floor and you lose
+  **two hearts** (`BOSS_LIFE_LOSS`, double the penalty of a normal word);
+  the boss cycle then starts over.
 - Press **b** on the start or game-over screen to toggle boss words on/off
   for the next round (the menu shows the current state: AN/AUS). Boss words
   are on by default; the setting resets to on with each page load.
