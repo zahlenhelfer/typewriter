@@ -1,8 +1,8 @@
 // Headless smoke test for the Typewriter game (../index.html).
 // Stubs just enough DOM to load the game script and simulate keypresses:
-// start via 1/2/3, hearts per difficulty, game over, restart paths, the
-// highscore boards, and the boss-word loop (exclusive spawn, fireworks,
-// post-boss speed boost).
+// menu start rules (Enter/1/2/3 only), hearts per difficulty, the blinking
+// last heart, game over, restart paths, the highscore boards, and the
+// boss-word loop (exclusive spawn, fireworks, post-boss speed boost).
 // Usage: node test/smoke.js [path/to/index.html]
 // Requires Node.js, no dependencies.
 const fs = require("fs");
@@ -270,6 +270,18 @@ while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
   runFrames(6);
 }
 check("boss word appears again after toggling on", liveWords().some((el) => el.classList.contains("boss")));
+
+// 8. Hearts: with exactly one heart left it blinks (the red color itself is
+//    CSS and can't be verified headlessly).
+runFrames(4000); // end the running game from section 7
+check("blink test reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
+press("3"); // schwer: 2 hearts
+const aliveHearts = () => els.lives.children.filter((el) => !el.classList.contains("lost")).length;
+check("schwer starts with 2 hearts", aliveHearts() === 2);
+guard = 0;
+while (aliveHearts() > 1 && guard++ < 4000) runFrames(5);
+check("exactly one heart left", aliveHearts() === 1);
+check("the last heart blinks", els.lives.children[0].classList.contains("blink"));
 
 console.log(failures === 0 ? "\nALL CHECKS PASSED" : "\n" + failures + " CHECK(S) FAILED");
 process.exit(failures ? 1 : 0);

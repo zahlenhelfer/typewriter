@@ -51,8 +51,11 @@
     font-size: 18px;
   }
 
-  #lives span { transition: opacity .3s; font-size: 2em; }
+  #lives span { transition: opacity .3s; font-size: 2em; color: rgb(var(--danger-rgb)); }
   #lives span.lost { opacity: .15; }
+  /* The last remaining heart blinks as a warning. */
+  #lives span.blink { animation: heart-blink 1s infinite; }
+  @keyframes heart-blink { 50% { opacity: 0; } }
 
   #field {
     position: relative;
@@ -556,6 +559,7 @@ function renderLives() {
     const s = document.createElement("span");
     s.textContent = "\u2764\uFE0E";
     if (i >= lives) s.classList.add("lost");
+    else if (lives === 1) s.classList.add("blink");
     livesEl.appendChild(s);
   }
 }

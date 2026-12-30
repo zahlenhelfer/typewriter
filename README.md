@@ -20,10 +20,11 @@ Or double-click the file, or drag it into a browser window. No server required.
 ## Tests
 
 A headless smoke test (`test/smoke.js`) loads the game script with a stubbed
-DOM and simulates keypresses: starting via 1/2/3, hearts per difficulty,
-game over, restart paths, the highscore boards (cap, sort, words tie-breaker),
-the boss-word loop (exclusive spawn, fireworks, "+5" popup, speed boost,
-2-heart floor penalty), and the B-toggle for boss words.
+DOM and simulates keypresses: menu start rules (Enter/1/2/3 only), hearts per
+difficulty, the blinking last heart, game over, restart paths, the highscore
+boards (cap, sort, words tie-breaker), the boss-word loop (exclusive spawn,
+fireworks, "+5" popup, speed boost, 2-heart floor penalty), and the
+b-toggle for boss words.
 Run it after every change:
 
 ```sh
@@ -76,8 +77,9 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
   for the next round (the menu shows the current state: AN/AUS). Boss words
   are on by default; the setting resets to on with each page load.
 - A word reaching the bottom → lose one life (leicht: 5 hearts, normal: 3,
-  schwer: 2). 0 lives = game over. Hearts render at twice the header font
-  size (`#lives span { font-size: 2em }`).
+  schwer: 2). 0 lives = game over. Hearts render in the theme's danger red
+  (`rgb(var(--danger-rgb))` — red in both themes) at twice the header font
+  size; the last remaining heart blinks.
 - The header shows score and the solved-words counter (left — the counter
   counts every completed word, boss words included, while the score gives a
   boss word 5 points), lives (center), and WPM (right).
