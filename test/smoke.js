@@ -1,8 +1,9 @@
 // Headless smoke test for the Typewriter game (../index.html).
 // Stubs just enough DOM to load the game script and simulate keypresses:
-// start via 1/2/3, hearts per difficulty, game over, restart paths, the
-// highscore boards, and the boss-word loop (exclusive spawn, fireworks,
-// post-boss speed boost).
+// menu start rules (Enter/1/2/3 only), hearts per difficulty, the blinking
+// last heart, game over, restart paths, the highscore boards, and the
+// boss-word loop (entrance countdown, exclusive spawn, destroy sparks,
+// fireworks, "+5" popup, post-boss speed boost).
 // Usage: node test/smoke.js [path/to/index.html]
 // Requires Node.js, no dependencies.
 const fs = require("fs");
@@ -109,7 +110,18 @@ check("script loads without error", !loadErr);
 if (loadErr) { console.error(loadErr); process.exit(1); }
 check("keydown handler registered", typeof handlers.keydown === "function");
 
-// 2. Main screen: "1" starts leicht with 5 hearts.
+// 2. Main screen: only Enter or 1/2/3 start the game — Shift, Caps Lock and
+//    stray letters must not. Enter starts with the default difficulty.
+press("Shift");
+press("CapsLock");
+press("q");
+check("Shift/CapsLock/stray letters don't start the game", rafCb === null);
+press("Enter");
+check("Enter starts the game from the menu (normal: 3 hearts)", rafCb !== null && els.lives.children.length === 3);
+runFrames(2500); // let the unattended normal game run out
+check("menu-started game reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
+
+// 2b. "1" starts leicht with 5 hearts.
 press("1");
 check("key 1 starts the game", rafCb !== null);
 check("leicht: 5 hearts", els.lives.children.length === 5);
@@ -149,6 +161,13 @@ while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
 }
 check("15 completed words trigger the boss", parseInt(els.score.textContent || "0", 10) === 15);
 check("solved counter tracks completed words", String(els.solved.textContent) === "15");
+check("boss countdown banner shows after the 15th word", els["boss-countdown"].classList.contains("show"));
+check("countdown starts at 3", els["boss-countdown-num"].textContent === "3");
+check("field is cleared when the countdown starts", liveWords().length === 0);
+runFrames(40); // 2 s of game time — the countdown is still running
+check("no words spawn or fall during the countdown", liveWords().length === 0);
+runFrames(30); // the countdown elapses (3 s total), the boss enters
+check("countdown banner hides when the boss enters", !els["boss-countdown"].classList.contains("show"));
 check("boss word is the only word on screen", liveWords().length === 1);
 const bossEl = liveWords()[0];
 check("boss word carries the boss class (red)", bossEl && bossEl.classList.contains("boss"));
@@ -205,7 +224,8 @@ check("key 2 restarts as normal: 3 hearts", rafCb !== null && els.lives.children
 runFrames(2500);
 check("normal reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
 hs = JSON.parse(store.get("typewriter-highscores"));
-check("normal board tracked separately", Array.isArray(hs.normal) && hs.normal.length === 1);
+// Two normal rounds by now: the menu-start test in section 2 plus this one.
+check("normal board tracked separately", Array.isArray(hs.normal) && hs.normal.length === 2);
 press("Enter");
 check("Enter restarts from game-over screen", rafCb !== null && els.lives.children.length === 3);
 
@@ -222,12 +242,14 @@ while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
   if (ws.length) for (const s of ws[0].children) press(s.textContent);
   runFrames(6);
 }
+runFrames(70); // let the 3-2-1 countdown elapse
 check("boss-floor game spawns the boss", liveWords().some((el) => el.classList.contains("boss")));
 const lostHearts = () => els.lives.children.filter((el) => el.classList.contains("lost")).length;
 const lostBefore = lostHearts();
 guard = 0;
 while (lostHearts() - lostBefore < 2 && guard++ < 400) runFrames(5);
 check("boss word reaching the floor costs 2 hearts", lostHearts() - lostBefore === 2);
+check("the two lost hearts animate (just-lost)", els.lives.children.filter((el) => el.classList.contains("just-lost")).length === 2);
 check("game continues after the boss floor penalty", els.overlay.classList.contains("hidden"));
 
 // 7. B toggles boss words on/off in the menu; the setting applies to the
@@ -257,7 +279,20 @@ while (parseInt(els.score.textContent || "0", 10) < 15 && guard++ < 3000) {
   if (ws.length) for (const s of ws[0].children) press(s.textContent);
   runFrames(6);
 }
+runFrames(70); // let the 3-2-1 countdown elapse
 check("boss word appears again after toggling on", liveWords().some((el) => el.classList.contains("boss")));
+
+// 8. Hearts: with exactly one heart left it blinks (the red color itself is
+//    CSS and can't be verified headlessly).
+runFrames(4000); // end the running game from section 7
+check("blink test reaches game over", els.overlay.innerHTML.includes("SPIEL VORBEI"));
+press("3"); // schwer: 2 hearts
+const aliveHearts = () => els.lives.children.filter((el) => !el.classList.contains("lost")).length;
+check("schwer starts with 2 hearts", aliveHearts() === 2);
+guard = 0;
+while (aliveHearts() > 1 && guard++ < 4000) runFrames(5);
+check("exactly one heart left", aliveHearts() === 1);
+check("the last heart blinks", els.lives.children[0].classList.contains("blink"));
 
 console.log(failures === 0 ? "\nALL CHECKS PASSED" : "\n" + failures + " CHECK(S) FAILED");
 process.exit(failures ? 1 : 0);

@@ -51,8 +51,39 @@
     font-size: 18px;
   }
 
-  #lives span { transition: opacity .3s; font-size: 2em; }
+  #lives span { display: inline-block; transition: opacity .3s; font-size: 2em; color: rgb(var(--danger-rgb)); }
   #lives span.lost { opacity: .15; }
+  /* The last remaining heart blinks as a warning. */
+  #lives span.blink { animation: heart-blink 1s infinite; }
+  @keyframes heart-blink { 50% { opacity: 0; } }
+  /* A heart pops and shakes as it is lost. */
+  #lives span.just-lost { animation: heart-lost .6s ease-out; }
+  @keyframes heart-lost {
+    0%   { transform: scale(1); }
+    20%  { transform: scale(1.5); }
+    40%  { transform: scale(1) translateX(-5px); }
+    55%  { transform: translateX(5px); }
+    70%  { transform: translateX(-3px); }
+    85%  { transform: translateX(2px); }
+    100% { transform: translateX(0); }
+  }
+
+  /* Boss-word entrance warning: "Bosswort erscheint" + 3-2-1 countdown. */
+  #boss-countdown {
+    display: none;
+    position: absolute;
+    left: 50%;
+    top: 38%;
+    transform: translate(-50%, -50%);
+    z-index: 5;
+    text-align: center;
+    pointer-events: none;
+    color: rgb(var(--danger-rgb));
+    text-shadow: 0 0 18px rgba(var(--danger-rgb), .6);
+  }
+  #boss-countdown.show { display: block; }
+  #boss-countdown-title { font-size: 22px; letter-spacing: 2px; }
+  #boss-countdown-num { font-size: 84px; line-height: 1.1; }
 
   #field {
     position: relative;
@@ -207,7 +238,9 @@
     <div id="lives"></div>
     <div>Wörter/Min: <b id="wpm">0</b></div>
   </header>
-  <div id="field"></div>
+  <div id="field">
+    <div id="boss-countdown"><div id="boss-countdown-title">Bosswort erscheint</div><div id="boss-countdown-num">3</div></div>
+  </div>
   <footer>Tippe jedes Wort Buchstabe für Buchstabe in der richtigen Reihenfolge &mdash; lass kein Wort den Boden erreichen</footer>
 </div>
 
@@ -216,8 +249,8 @@
   <p>Wörter fallen von oben herab, wie beim Tetris.<br>
      Tippe sie auf der Tastatur &mdash; jeder richtige Buchstabe verschwindet.</p>
   <p>Alle 15 Wörter erscheint ein <b>Bosswort</b>: lang, rot und allein am
-     Bildschirm. Schaffe es, damit die nächsten 15 Wörter schneller fallen.</p>
-  <p>Bossworte: <b id="boss-state">AN</b> &middot; Taste <b>B</b> schaltet sie ab oder an</p>
+     Bildschirm.</p>
+  <p>Bossworte: <b id="boss-state">AN</b> &middot; Taste <b>b</b> schaltet sie ab oder an</p>
   <p class="score">Taste <b>1</b>/<b>2</b>/<b>3</b> startet das Spiel (leicht/normal/schwer)</p>
 </div>
 
@@ -269,6 +302,7 @@ const BOSS_SPEED_MULT = 1.5;  // fall-speed multiplier for the words after a bos
 const BOSS_BOOST_WORDS = 15;  // how many words fall with the boosted speed
 const BOSS_POINTS = 5;         // score awarded for beating a boss word
 const BOSS_LIFE_LOSS = 2;      // hearts lost when a boss word reaches the floor
+const BOSS_COUNTDOWN_MS = 3000; // 3-2-1 warning countdown before a boss word enters
 
 const TARGET_SCALE = 1.35;    // zoom factor for the word being typed
 
@@ -279,6 +313,8 @@ const livesEl = document.getElementById("lives");
 const wpmEl = document.getElementById("wpm");
 const overlay = document.getElementById("overlay");
 const themeToggle = document.getElementById("theme-toggle");
+const bossCountdownEl = document.getElementById("boss-countdown");
+const bossCountdownNumEl = document.getElementById("boss-countdown-num");
 
 // --- theme: light by default, dark on demand.
 // Startup order: saved choice (localStorage) wins, else the system setting
@@ -361,6 +397,17 @@ function fanfareSound() {
   blipAt(783.99, 0.09, "square", 0.12, 0.22); // G5  ta
   blipAt(1046.5, 0.60, "square", 0.14, 0.33); // C6  aaa
 }
+// Low, ominous alarm when a boss word enters the screen: three heavy pulses.
+function bossEnterSound() {
+  blipAt(110, 0.18, "sawtooth", 0.2, 0.0);     // A2
+  blipAt(110, 0.18, "sawtooth", 0.2, 0.22);    // A2
+  blipAt(82.41, 0.55, "sawtooth", 0.22, 0.44); // E2, held
+}
+// Dull falling thud when a word reaches the bottom and a heart is lost.
+function lifeLostSound() {
+  blipAt(146.83, 0.2, "triangle", 0.18, 0);     // D3
+  blipAt(98, 0.35, "triangle", 0.18, 0.13);     // G2, falling
+}
 
 // --- WPM ---
 let correctChars = 0;
@@ -385,6 +432,7 @@ let wordsSinceBoss = 0;    // completed words until the next boss appears
 let bossActive = false;     // true while the boss word is on screen
 let bossBoostWords = 0;     // words still falling with the post-boss speed boost
 let bossEnabled = true;     // boss words on/off; toggled with B in the menu
+let bossCountdownEnd = 0;   // timestamp the boss word enters after the 3-2-1 warning; 0 = inactive
 
 function pickWord() {
   const pool = WORDS.filter(w => w.length >= difficulty.minLen && w.length <= difficulty.maxLen);
@@ -419,14 +467,36 @@ function spawnWord(isBoss) {
   markNext(w);
 }
 
-// The boss word appears exclusively: everything else on screen disappears and
-// normal spawning pauses until the boss is beaten (or reaches the floor).
+// The boss word appears exclusively. startBossCountdown() already cleared the
+// field (with spark bursts) when the countdown started; the loop below is a
+// defensive no-op. Normal spawning pauses until the boss is beaten (or reaches
+// the floor).
 function spawnBoss() {
   bossActive = true;
-  for (const w of words) { w.dead = true; w.el.remove(); }
+  for (const w of words) { destroyBurst(w); w.dead = true; w.el.remove(); }
   words = [];
   target = null;
+  bossEnterSound();
   spawnWord(true);
+}
+
+// Boss entrance warning: show "Bosswort erscheint" and count 3-2-1 on the
+// game clock (tick), then let the boss word in via spawnBoss(). The field is
+// cleared the moment the countdown starts: while it counts, no words fall,
+// spawn or can be typed — the countdown cannot cost hearts.
+function startBossCountdown() {
+  bossCountdownEnd = performance.now() + BOSS_COUNTDOWN_MS;
+  bossCountdownEl.classList.add("show");
+  bossCountdownNumEl.textContent = "3";
+  for (const w of words) { destroyBurst(w); w.dead = true; w.el.remove(); }
+  words = [];
+  target = null;
+}
+
+function endBossCountdown() {
+  bossCountdownEnd = 0;
+  bossCountdownEl.classList.remove("show");
+  spawnBoss();
 }
 
 function markNext(w) {
@@ -483,7 +553,7 @@ function completeWord(w) {
     wordsSinceBoss++;
     if (bossEnabled && wordsSinceBoss >= BOSS_EVERY) {
       wordsSinceBoss = 0;
-      spawnBoss();
+      startBossCountdown();
     }
   }
 }
@@ -499,8 +569,15 @@ function loseLife(w) {
     bossActive = false;
   }
   // A boss word that reaches the floor hurts twice as much as a normal word.
+  const before = lives;
   lives -= w.isBoss ? BOSS_LIFE_LOSS : 1;
   renderLives();
+  // Animate the hearts that were just lost: they pop and shake as they dim.
+  for (let i = Math.max(0, lives); i < before; i++) {
+    const s = livesEl.children[i];
+    if (s) s.classList.add("just-lost");
+  }
+  lifeLostSound();
   if (lives <= 0) gameOver();
 }
 
@@ -526,28 +603,36 @@ function pointsPopup(w) {
 // Firework finale when a boss word is defeated: three staggered bursts that
 // spread wider with each shell. The first burst is synchronous so it also
 // shows up in the headless smoke test.
+const SPARK_COLORS = ["#dab060", "#f75d59", "#ffd700", "#ff9d42", "#ff6b5e"];
+function emitSparks(x, y, count, spread, colorOffset) {
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement("span");
+    s.className = "spark";
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const dist = spread * (0.5 + Math.random());
+    s.style.left = x + "px";
+    s.style.top = y + "px";
+    s.style.background = SPARK_COLORS[(i + colorOffset) % SPARK_COLORS.length];
+    s.style.setProperty("--dx", (Math.cos(angle) * dist).toFixed(1) + "px");
+    s.style.setProperty("--dy", (Math.sin(angle) * dist).toFixed(1) + "px");
+    field.appendChild(s);
+    setTimeout(() => s.remove(), 800);
+  }
+}
+
 function fireworkBurst(w) {
   const x = (w.el.offsetLeft || 0) + (w.el.offsetWidth || 0) / 2;
   const y = w.y;
-  const colors = ["#dab060", "#f75d59", "#ffd700", "#ff9d42", "#ff6b5e"];
-  const burst = (count, spread, offset) => {
-    for (let i = 0; i < count; i++) {
-      const s = document.createElement("span");
-      s.className = "spark";
-      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-      const dist = spread * (0.5 + Math.random());
-      s.style.left = x + "px";
-      s.style.top = y + "px";
-      s.style.background = colors[(i + offset) % colors.length];
-      s.style.setProperty("--dx", (Math.cos(angle) * dist).toFixed(1) + "px");
-      s.style.setProperty("--dy", (Math.sin(angle) * dist).toFixed(1) + "px");
-      field.appendChild(s);
-      setTimeout(() => s.remove(), 800);
-    }
-  };
-  burst(30, 90, 0);
-  setTimeout(() => burst(30, 130, 1), 150);
-  setTimeout(() => burst(30, 170, 2), 300);
+  emitSparks(x, y, 30, 90, 0);
+  setTimeout(() => emitSparks(x, y, 30, 130, 1), 150);
+  setTimeout(() => emitSparks(x, y, 30, 170, 2), 300);
+}
+
+// Destruction effect when the boss word's entrance clears a word: a single
+// spark burst at the word's position (synchronous, like the first firework
+// burst, so it also shows up in the headless smoke test).
+function destroyBurst(w) {
+  emitSparks((w.el.offsetLeft || 0) + (w.el.offsetWidth || 0) / 2, w.y, 14, 60, 1);
 }
 
 function renderLives() {
@@ -556,6 +641,7 @@ function renderLives() {
     const s = document.createElement("span");
     s.textContent = "\u2764\uFE0E";
     if (i >= lives) s.classList.add("lost");
+    else if (lives === 1) s.classList.add("blink");
     livesEl.appendChild(s);
   }
 }
@@ -571,7 +657,16 @@ function tick(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
 
-  if (!bossActive) {
+  if (bossCountdownEnd > 0) {
+    const remaining = bossCountdownEnd - now;
+    if (remaining <= 0) endBossCountdown();
+    else {
+      const n = String(Math.ceil(remaining / 1000));
+      if (bossCountdownNumEl.textContent !== n) bossCountdownNumEl.textContent = n;
+    }
+  }
+
+  if (!bossActive && bossCountdownEnd === 0) {
     spawnAcc += dt * 1000;
     if (spawnAcc >= spawnInterval) {
       spawnAcc = 0;
@@ -609,6 +704,8 @@ function startGame() {
   spawnAcc = difficulty.startSpawnMs; // spawn one word immediately
   wordsSinceBoss = 0;
   bossActive = false;
+  bossCountdownEnd = 0;
+  bossCountdownEl.classList.remove("show");
   bossBoostWords = 0;
   wordsSolved = 0;
   scoreEl.textContent = "0";
@@ -623,6 +720,8 @@ function startGame() {
 function gameOver() {
   state = "over";
   cancelAnimationFrame(rafId);
+  bossCountdownEnd = 0;
+  bossCountdownEl.classList.remove("show");
   const rows = recordHighscore().map((entry, i) =>
     "<tr><td>" + (i + 1) + ".</td><td>" + entry.score + "</td><td>" + (entry.words != null ? entry.words : "&ndash;") + "</td><td>" + entry.date + "</td></tr>"
   ).join("");
@@ -633,7 +732,7 @@ function gameOver() {
     '<table class="highscores"><thead><tr><th>#</th><th>Punkte</th><th>Wörter</th><th>Datum</th></tr></thead><tbody>' + rows + "</tbody></table>" +
     "<p>Drücke Enter für eine neue Runde &mdash; Schwierigkeit: <b>" + difficulty.name + "</b></p>" +
     "<p>Taste 1 = leicht &middot; 2 = normal &middot; 3 = schwer</p>" +
-    "<p>Bossworte: <b id=\"boss-state\">" + (bossEnabled ? "AN" : "AUS") + "</b> &middot; Taste <b>B</b> schaltet sie ab oder an</p>";
+    "<p>Bossworte: <b id=\"boss-state\">" + (bossEnabled ? "AN" : "AUS") + "</b> &middot; Taste <b>b</b> schaltet sie ab oder an</p>";
   overlay.classList.remove("hidden");
 }
 
@@ -656,14 +755,16 @@ window.addEventListener("keydown", (e) => {
       startGame();
       return;
     }
-    if (state === "over" && e.key !== "Enter") return;
-    startGame();
+    // Only Enter or the 1/2/3 presets start a round — Shift, Caps Lock and
+    // stray letters must not.
+    if (e.key === "Enter") startGame();
     return;
   }
 
   if (e.key.length !== 1) return;
   const ch = e.key;
   if (!/^[a-zA-ZäöüÄÖÜß]$/.test(ch)) return;
+  if (bossCountdownEnd > 0) return; // countdown intermission: letters are ignored
   handleLetter(ch);
 });
 
