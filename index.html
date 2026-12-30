@@ -216,8 +216,8 @@
   <p>Wörter fallen von oben herab, wie beim Tetris.<br>
      Tippe sie auf der Tastatur &mdash; jeder richtige Buchstabe verschwindet.</p>
   <p>Alle 15 Wörter erscheint ein <b>Bosswort</b>: lang, rot und allein am
-     Bildschirm. Schaffe es, damit die nächsten 15 Wörter schneller fallen.</p>
-  <p>Bossworte: <b id="boss-state">AN</b> &middot; Taste <b>B</b> schaltet sie ab oder an</p>
+     Bildschirm.</p>
+  <p>Bossworte: <b id="boss-state">AN</b> &middot; Taste <b>b</b> schaltet sie ab oder an</p>
   <p class="score">Taste <b>1</b>/<b>2</b>/<b>3</b> startet das Spiel (leicht/normal/schwer)</p>
 </div>
 
@@ -633,7 +633,7 @@ function gameOver() {
     '<table class="highscores"><thead><tr><th>#</th><th>Punkte</th><th>Wörter</th><th>Datum</th></tr></thead><tbody>' + rows + "</tbody></table>" +
     "<p>Drücke Enter für eine neue Runde &mdash; Schwierigkeit: <b>" + difficulty.name + "</b></p>" +
     "<p>Taste 1 = leicht &middot; 2 = normal &middot; 3 = schwer</p>" +
-    "<p>Bossworte: <b id=\"boss-state\">" + (bossEnabled ? "AN" : "AUS") + "</b> &middot; Taste <b>B</b> schaltet sie ab oder an</p>";
+    "<p>Bossworte: <b id=\"boss-state\">" + (bossEnabled ? "AN" : "AUS") + "</b> &middot; Taste <b>b</b> schaltet sie ab oder an</p>";
   overlay.classList.remove("hidden");
 }
 

@@ -72,7 +72,7 @@ Create a branch, push it, and open a PR on GitHub. Run the smoke test
   with a **1.5× speed boost**. Let it reach the floor and you lose **two
   hearts** (`BOSS_LIFE_LOSS`, double the penalty of a normal word); the boss
   cycle then starts over.
-- Press **B** on the start or game-over screen to toggle boss words on/off
+- Press **b** on the start or game-over screen to toggle boss words on/off
   for the next round (the menu shows the current state: AN/AUS). Boss words
   are on by default; the setting resets to on with each page load.
 - A word reaching the bottom → lose one life (leicht: 5 hearts, normal: 3,
@@ -138,7 +138,7 @@ next to it:
 - `BOSS_LIFE_LOSS` — hearts lost when a boss word reaches the floor (default
   2, i.e. double the penalty of a normal word).
 
-Boss words can also be switched off at runtime: pressing **B** on the start
+Boss words can also be switched off at runtime: pressing **b** on the start
 or game-over screen toggles `bossEnabled` (the menu shows AN/AUS). The flag
 is checked where `spawnBoss()` would be called, so a disabled setting simply
 skips boss appearances; it resets to on with each page load.
